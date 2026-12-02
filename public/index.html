@@ -1019,8 +1019,16 @@
 .staging-banner{display:none;position:sticky;top:0;z-index:99999;padding:8px 14px;text-align:center;background:#f59e0b;color:#111827;font-size:12px;font-weight:950;letter-spacing:.55px;border-bottom:1px solid rgba(0,0,0,.22)}
 body.staging-mode .staging-banner{display:block}
 body.staging-mode .staging-banner span{opacity:.82;font-weight:800;letter-spacing:0}
-.suspension-banner{display:none;position:sticky;top:0;z-index:99998;padding:10px 16px;text-align:center;background:#7f1d1d;color:#fff;font-size:13px;font-weight:800;line-height:1.35;border-bottom:1px solid rgba(0,0,0,.28)}
+.suspension-banner{display:none;position:fixed;top:0;left:0;right:0;z-index:25;padding:10px 16px;text-align:center;background:#7f1d1d;color:#fff;font-size:13px;font-weight:800;line-height:1.35;border-bottom:1px solid rgba(0,0,0,.28);box-shadow:0 2px 10px rgba(0,0,0,.25)}
 body.suspended-mode .suspension-banner{display:block}
+/* A página rola dentro do body, então o aviso fica fixo na tela e o conteúdo desce
+   a altura dele. Janelas (z-index 30+) continuam por cima do aviso. */
+body.suspended-mode{padding-top:var(--suspension-offset,0px)}
+body.suspended-mode .side,body.suspended-mode #adminApp .side{top:var(--suspension-offset,0px)}
+body.suspended-mode .notification-panel{top:calc(76px + var(--suspension-offset,0px))}
+/* Homologação: o aviso entra no fluxo abaixo da faixa amarela. */
+body.staging-mode.suspended-mode{padding-top:0}
+body.staging-mode .suspension-banner{position:static}
 </style>
 <link rel="stylesheet" href="/courier-dark.css?v=7">
 <!-- APPROVED COURIER DELIVERY CARD V1 -->
@@ -2608,11 +2616,18 @@ function moveToCanonicalHost(host){
   return true;
 }
 
+function syncSuspensionOffset(){
+  const banner=$('suspensionBanner');
+  const on=document.body.classList.contains('suspended-mode');
+  document.documentElement.style.setProperty('--suspension-offset',on&&banner?banner.offsetHeight+'px':'0px');
+}
 function setSuspension(on,message){
   document.body.classList.toggle('suspended-mode',!!on);
   const banner=$('suspensionBanner');
   if(banner)banner.textContent=on?(message||'O DespacheFull está suspenso: novas saídas estão desativadas.'):'';
+  syncSuspensionOffset();
 }
+window.addEventListener('resize',()=>{if(document.body.classList.contains('suspended-mode'))syncSuspensionOffset()});
 
 async function loadPublicConfig(){
   try{
