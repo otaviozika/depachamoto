@@ -1019,16 +1019,12 @@
 .staging-banner{display:none;position:sticky;top:0;z-index:99999;padding:8px 14px;text-align:center;background:#f59e0b;color:#111827;font-size:12px;font-weight:950;letter-spacing:.55px;border-bottom:1px solid rgba(0,0,0,.22)}
 body.staging-mode .staging-banner{display:block}
 body.staging-mode .staging-banner span{opacity:.82;font-weight:800;letter-spacing:0}
-.suspension-banner{display:none;position:fixed;top:0;left:0;right:0;z-index:25;padding:10px 16px;text-align:center;background:#7f1d1d;color:#fff;font-size:13px;font-weight:800;line-height:1.35;border-bottom:1px solid rgba(0,0,0,.28);box-shadow:0 2px 10px rgba(0,0,0,.25)}
-body.suspended-mode .suspension-banner{display:block}
-/* A página rola dentro do body, então o aviso fica fixo na tela e o conteúdo desce
-   a altura dele. Janelas (z-index 30+) continuam por cima do aviso. */
-body.suspended-mode{padding-top:var(--suspension-offset,0px)}
-body.suspended-mode .side,body.suspended-mode #adminApp .side{top:var(--suspension-offset,0px)}
-body.suspended-mode .notification-panel{top:calc(76px + var(--suspension-offset,0px))}
-/* Homologação: o aviso entra no fluxo abaixo da faixa amarela. */
-body.staging-mode.suspended-mode{padding-top:0}
-body.staging-mode .suspension-banner{position:static}
+.suspension-screen{display:none;position:fixed;inset:0;z-index:100000;align-items:center;justify-content:center;padding:32px 22px;background:radial-gradient(120% 80% at 50% 0%,#1b2333 0%,#0b0f17 62%,#07090e 100%);color:#fff;text-align:center}
+body.suspended-mode{overflow:hidden}
+body.suspended-mode .suspension-screen{display:flex}
+.suspension-card{width:min(520px,100%);display:flex;flex-direction:column;align-items:center;gap:26px}
+.suspension-logo{width:min(240px,70vw);height:auto;display:block}
+.suspension-message{margin:0;font-size:clamp(19px,4.6vw,24px);font-weight:800;line-height:1.4;letter-spacing:-.2px;color:#f3f5f9}
 </style>
 <link rel="stylesheet" href="/courier-dark.css?v=7">
 <!-- APPROVED COURIER DELIVERY CARD V1 -->
@@ -1217,7 +1213,12 @@ body.staging-mode .suspension-banner{position:static}
 <div id="stagingBanner" class="staging-banner" role="status">
   HOMOLOGAÇÃO SEGURA <span>• banco isolado • iFood, Anota AI e Google Planilhas sem mutações externas</span>
 </div>
-<div id="suspensionBanner" class="suspension-banner" role="alert" aria-live="assertive"></div>
+<div id="suspensionScreen" class="suspension-screen" role="alert" aria-live="assertive">
+  <div class="suspension-card">
+    <img class="suspension-logo" src="/brand-wordmark-light.png" alt="DespacheFull">
+    <p id="suspensionMessage" class="suspension-message"></p>
+  </div>
+</div>
 <div id="sessionBoot" class="session-boot" role="status" aria-live="polite">
   <div class="session-boot-card">
     <img class="session-boot-logo" src="/brand-wordmark-light.png" alt="DespacheFull">
@@ -2616,18 +2617,22 @@ function moveToCanonicalHost(host){
   return true;
 }
 
-function syncSuspensionOffset(){
-  const banner=$('suspensionBanner');
-  const on=document.body.classList.contains('suspended-mode');
-  document.documentElement.style.setProperty('--suspension-offset',on&&banner?banner.offsetHeight+'px':'0px');
-}
+// App suspenso pelo Render: só a tela com a mensagem. Confere a cada 30 s e,
+// quando o app volta, recarrega a página sozinho.
+let suspensionShown=false,suspensionPoll=null;
 function setSuspension(on,message){
-  document.body.classList.toggle('suspended-mode',!!on);
-  const banner=$('suspensionBanner');
-  if(banner)banner.textContent=on?(message||'O DespacheFull está suspenso: novas saídas estão desativadas.'):'';
-  syncSuspensionOffset();
+  if(!on){
+    if(suspensionShown){suspensionShown=false;location.reload();}
+    return;
+  }
+  const text=message||'O DespacheFull está suspenso no momento.';
+  if($('suspensionMessage'))$('suspensionMessage').textContent=text;
+  document.body.classList.add('suspended-mode');
+  if(suspensionShown)return;
+  suspensionShown=true;
+  try{socket.disconnect()}catch{}
+  if(!suspensionPoll)suspensionPoll=setInterval(()=>{if(!document.hidden)loadPublicConfig()},30000);
 }
-window.addEventListener('resize',()=>{if(document.body.classList.contains('suspended-mode'))syncSuspensionOffset()});
 
 async function loadPublicConfig(){
   try{
@@ -7439,6 +7444,7 @@ socket.on('connect',()=>{
   }
 });
 socket.on('connect_error',err=>{
+  if(err?.data?.code==='DESPACHEFULL_SUSPENDED'){setSuspension(true,err.data.message);return;}
   if(me&&err?.data?.code==='SOCKET_AUTH_REQUIRED'){
     me=null;
     location.reload();

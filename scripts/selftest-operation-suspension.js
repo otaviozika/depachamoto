@@ -1,15 +1,17 @@
-// Modo suspenso (DESPACHEFULL_SUSPENSO): leitura da variável, rotas bloqueadas,
-// rotas que precisam continuar livres e ligação com server.js / index.html.
+// Modo suspenso (DESPACHEFULL_SUSPENSO): app fechado para todos, só a tela com a
+// mensagem. Testa a leitura da variável, o que fecha, o que fica aberto e a
+// ligação com server.js / index.html.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
 import express from "express";
 import {
-  BLOCKED_WHEN_SUSPENDED,
   DEFAULT_SUSPENSION_MESSAGE,
+  OPEN_WHEN_SUSPENDED,
   SUSPENSION_CODE,
-  blockedRouteFor,
+  createSocketSuspensionGuard,
   createSuspensionMiddleware,
+  openWhenSuspended,
   publicSuspension,
   readSuspension,
   startupLogLine,
@@ -50,88 +52,93 @@ await test("mensagem padrão, personalizada e saneada", () => {
   assert.equal(readSuspension({ DESPACHEFULL_SUSPENSO: "false", DESPACHEFULL_SUSPENSO_MENSAGEM: "x" }).message, "");
 });
 
-const BLOCKED_SAMPLES = [
-  ["POST", "/api/courier/depart"],
-  ["POST", "/api/admin/dispatches/manual"],
-  ["POST", "/api/courier/route/orders"],
-  ["POST", "/api/admin/dispatches/link-external"],
-  ["POST", "/api/courier/pre-departures"],
-  ["POST", "/api/courier/pre-departures/12/orders"],
-  ["POST", "/api/courier/pre-departures/12/orders/99/replace"],
-  ["POST", "/api/courier/attendance/checkin"],
-  ["POST", "/api/admin/attendance/checkin"],
-  ["POST", "/api/courier/depart/"],
-  ["POST", "/API/Courier/Depart"],
-  ["POST", "/api/admin/Dispatches/MANUAL"],
-];
-
-// Tudo o que termina o que já saiu, consulta ou paga precisa continuar livre.
-const ALLOWED_SAMPLES = [
-  ["GET", "/api/courier/depart"],
-  ["POST", "/api/courier/ifood/orders/abc/verify-delivery"],
-  ["POST", "/api/courier/anotaai/orders/abc/confirm-delivery"],
-  ["POST", "/api/courier/ifood/orders/abc/confirmation/help"],
-  ["POST", "/api/courier/dispatches/5/incidents"],
-  ["POST", "/api/courier/dispatches/5/release-request"],
-  ["POST", "/api/courier/pre-departures/12/cancel"],
-  ["POST", "/api/courier/pre-departures/12/orders/99/check"],
-  ["DELETE", "/api/courier/pre-departures/12/orders/99"],
-  ["POST", "/api/admin/pre-departures/12/cancel"],
-  ["POST", "/api/admin/dispatches/5/release"],
-  ["POST", "/api/admin/dispatch-orders/7/transfer"],
-  ["POST", "/api/admin/delivery-incidents/3/decision"],
-  ["POST", "/api/admin/attendance/4/checkout"],
-  ["POST", "/api/admin/payments/close-day"],
-  ["PUT", "/api/admin/payments/2026-12-01/4"],
-  ["POST", "/api/admin/payments/drive/sync"],
-  ["POST", "/api/admin/ifood/orders/abc/retry-dispatch"],
-  ["POST", "/api/admin/anotaai/orders/abc/retry-dispatch"],
+// Tudo do DespacheFull fecha: login, sessão, motoboy, admin, recuperação de senha.
+const CLOSED = [
   ["POST", "/api/login"],
+  ["POST", "/api/LOGIN"],
+  ["POST", "/api/login/"],
+  ["POST", "/api/register"],
+  ["GET", "/api/me"],
   ["POST", "/api/logout"],
   ["POST", "/api/presence"],
-  ["POST", "/api/integrations/tagme/webhook"],
-  ["POST", "/api/courier/departures"],
-  ["POST", "/api/courier/depart-x"],
+  ["POST", "/api/password-recovery/request"],
+  ["POST", "/api/password-recovery/reset"],
+  ["POST", "/api/courier/depart"],
+  ["GET", "/api/courier/dispatches"],
+  ["POST", "/api/courier/ifood/orders/abc/verify-delivery"],
+  ["POST", "/api/courier/anotaai/orders/abc/confirm-delivery"],
+  ["GET", "/api/admin/dashboard"],
+  ["POST", "/api/admin/payments/close-day"],
+  ["POST", "/api/admin/dispatches/manual"],
+  ["PUT", "/api/admin/payments/rules"],
+  ["DELETE", "/api/admin/couriers/3"],
+  ["GET", "/api/admin/ifood/health"],
+  ["POST", "/api/public/config"],
+  ["POST", "/api/live"],
+  ["GET", "/api/nao-existe"],
+  ["GET", "/api"],
 ];
 
-await test("rotas de trabalho novo são reconhecidas", () => {
-  for (const [m, p] of BLOCKED_SAMPLES) assert.ok(blockedRouteFor(m, p), `${m} ${p} deveria bloquear`);
+// Só o necessário para o serviço existir e o que não é o DespacheFull da loja.
+const OPEN = [
+  ["GET", "/api/live"],
+  ["HEAD", "/api/live"],
+  ["GET", "/api/health"],
+  ["GET", "/api/public/config"],
+  ["GET", "/api/Public/Config/"],
+  ["POST", "/api/csp-report"],
+  ["GET", "/api/public/oldman/queue"],
+  ["POST", "/api/integrations/tagme/webhook"],
+  ["GET", "/"],
+  ["GET", "/index.html"],
+  ["GET", "/oldman/"],
+  ["GET", "/brand-wordmark-light.png"],
+  ["GET", "/service-worker.js"],
+  ["GET", "/socket.io/"],
+];
+
+await test("tudo do DespacheFull fica fechado", () => {
+  for (const [m, p] of CLOSED) assert.equal(openWhenSuspended(m, p), false, `${m} ${p} deveria fechar`);
 });
 
-await test("rotas de terminar, consultar e pagar continuam livres", () => {
-  for (const [m, p] of ALLOWED_SAMPLES) assert.equal(blockedRouteFor(m, p), null, `${m} ${p} não pode bloquear`);
+await test("saúde do Render, tela de suspenso, Old Man e Tagme continuam abertos", () => {
+  for (const [m, p] of OPEN) assert.equal(openWhenSuspended(m, p), true, `${m} ${p} precisa ficar aberto`);
+  assert.equal(OPEN_WHEN_SUSPENDED.length, 6, "lista aberta mudou: revise com cuidado");
 });
 
 async function withApp(state, fn) {
   const app = express();
   app.use(express.json());
-  const blocked = [];
-  app.use(createSuspensionMiddleware(state, { onBlocked: (_req, r) => blocked.push(r.label) }));
+  let blocked = 0;
+  app.use(createSuspensionMiddleware(state, { onBlocked: () => blocked++ }));
   app.all(/.*/, (req, res) => res.json({ ok: true, path: req.path }));
   const server = http.createServer(app);
   await new Promise(r => server.listen(0, "127.0.0.1", r));
   const base = `http://127.0.0.1:${server.address().port}`;
   try {
-    await fn(base, blocked);
+    await fn(base, () => blocked);
   } finally {
     await new Promise(r => server.close(r));
   }
 }
 
-await test("ligado: middleware responde 423 com mensagem e deixa o resto passar", async () => {
+const send = (base, m, p) =>
+  fetch(base + p, { method: m, headers: { "content-type": "application/json" }, body: ["GET", "HEAD"].includes(m) ? undefined : "{}" });
+
+await test("ligado: API responde 423 com a mensagem; abertos seguem", async () => {
   const state = readSuspension({ DESPACHEFULL_SUSPENSO: "true", DESPACHEFULL_SUSPENSO_MENSAGEM: "Suspenso pelo administrador." });
   await withApp(state, async (base, blocked) => {
-    for (const [m, p] of BLOCKED_SAMPLES) {
-      const r = await fetch(base + p + "?x=1", { method: m, headers: { "content-type": "application/json" }, body: "{}" });
+    for (const [m, p] of CLOSED) {
+      const r = await send(base, m, p + "?x=1");
       assert.equal(r.status, 423, `${m} ${p}`);
       const d = await r.json();
       assert.equal(d.code, SUSPENSION_CODE);
       assert.equal(d.error, "Suspenso pelo administrador.");
       assert.equal(r.headers.get("cache-control"), "no-store");
     }
-    assert.equal(blocked.length, BLOCKED_SAMPLES.length);
-    for (const [m, p] of ALLOWED_SAMPLES) {
-      const r = await fetch(base + p, { method: m, headers: { "content-type": "application/json" }, body: m === "GET" ? undefined : "{}" });
+    assert.equal(blocked(), CLOSED.length);
+    for (const [m, p] of OPEN) {
+      const r = await send(base, m, p);
       assert.equal(r.status, 200, `${m} ${p}`);
     }
   });
@@ -139,40 +146,52 @@ await test("ligado: middleware responde 423 com mensagem e deixa o resto passar"
 
 await test("desligado: nenhuma rota é afetada", async () => {
   await withApp(readSuspension({}), async (base, blocked) => {
-    for (const [m, p] of BLOCKED_SAMPLES) {
-      const r = await fetch(base + p, { method: m, headers: { "content-type": "application/json" }, body: "{}" });
-      assert.equal(r.status, 200, `${m} ${p}`);
-    }
-    assert.equal(blocked.length, 0);
+    for (const [m, p] of CLOSED) assert.equal((await send(base, m, p)).status, 200, `${m} ${p}`);
+    assert.equal(blocked(), 0);
   });
+});
+
+await test("tempo real recusado só quando suspenso", () => {
+  const on = createSocketSuspensionGuard(readSuspension({ DESPACHEFULL_SUSPENSO: "true", DESPACHEFULL_SUSPENSO_MENSAGEM: "Fechado." }));
+  let err = "não chamou";
+  on({}, e => { err = e; });
+  assert.equal(err?.data?.code, SUSPENSION_CODE);
+  assert.equal(err?.data?.message, "Fechado.");
+  const off = createSocketSuspensionGuard(readSuspension({}));
+  off({}, e => { err = e; });
+  assert.equal(err, undefined);
 });
 
 const server = fs.readFileSync(new URL("../server.js", import.meta.url), "utf8");
 
-await test("server.js registra o bloqueio antes de qualquer rota", () => {
+await test("server.js: bloqueio antes de qualquer rota, tempo real e notificações", () => {
   const mw = server.indexOf("app.use(createSuspensionMiddleware(OPERATION_SUSPENSION");
   assert.ok(mw > 0, "middleware precisa estar registrado");
   const firstRoute = server.search(/\napp\.(get|post|put|patch|delete)\(/);
   assert.ok(firstRoute > mw, "o middleware precisa vir antes da primeira rota");
-  assert.ok(server.indexOf("app.use(sessionMiddleware)") < mw, "sessão precisa vir antes (registro do usuário)");
+  const guard = server.indexOf("io.use(createSocketSuspensionGuard(OPERATION_SUSPENSION))");
+  assert.ok(guard > 0 && guard < server.indexOf("io.use(async (socket, next)"), "tempo real recusado antes da autenticação do socket");
+  assert.match(server, /async function sendPushToAdmins\(notification\) \{\s*\/\/[^\n]*\n\s*if \(OPERATION_SUSPENSION\.suspended\) return;/, "sem notificação no celular do admin");
   assert.match(server, /\.\.\.publicSuspension\(OPERATION_SUSPENSION\)/, "config pública expõe o estado");
-});
-
-await test("toda rota bloqueada existe em server.js com o mesmo método", () => {
-  for (const r of BLOCKED_WHEN_SUSPENDED) {
-    const literal = new RegExp(`app\\.${r.method.toLowerCase()}\\(\\s*["'\`]${r.path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}["'\`]`);
-    assert.match(server, literal, `${r.method} ${r.path} não encontrada — rota renomeada? atualize lib/operation-suspension.js`);
+  for (const r of OPEN_WHEN_SUSPENDED) {
+    const path = r.path === "/api/csp-report" ? "CSP_REPORT_PATH" : r.path;
+    assert.ok(server.includes(path), `${r.path} não encontrada em server.js`);
   }
 });
 
-await test("tela mostra o aviso e preserva a fila offline", () => {
+await test("tela de suspenso no app", () => {
   const html = fs.readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
-  assert.match(html, /id="suspensionBanner"/);
+  assert.match(html, /id="suspensionScreen"/);
+  assert.match(html, /body\.suspended-mode \.suspension-screen\{display:flex\}/);
+  assert.match(html, /\.suspension-screen\{[^}]*position:fixed;inset:0;z-index:100000/, "tela cobre tudo, acima do carregamento");
   assert.match(html, /setSuspension\(d\.suspended===true,d\.suspendedMessage\)/);
   assert.match(html, /d\.code==='DESPACHEFULL_SUSPENDED'\)setSuspension\(true,d\.error\)/);
-  assert.match(html, /err\.code==='DESPACHEFULL_SUSPENDED'\)break;/, "fila offline não pode descartar saída");
-  assert.match(html, /banner\.textContent=/, "mensagem entra como texto, nunca como HTML");
-  assert.doesNotMatch(html, /suspensionBanner['"]?\)\.innerHTML/);
+  assert.match(html, /err\?\.data\?\.code==='DESPACHEFULL_SUSPENDED'\)\{setSuspension\(true,err\.data\.message\)/);
+  assert.match(html, /\$\('suspensionMessage'\)\.textContent=text/, "mensagem entra como texto, nunca como HTML");
+  assert.doesNotMatch(html, /suspensionMessage'\)\.innerHTML/);
+  assert.match(html, /if\(suspensionShown\)\{suspensionShown=false;location\.reload\(\);\}/, "volta sozinho quando o app é religado");
+  assert.match(html, /err\.code==='DESPACHEFULL_SUSPENDED'\)break;/, "fila offline não descarta saída");
+  assert.doesNotMatch(html, /suspensionBanner/, "faixa antiga removida");
 });
 
 console.log(JSON.stringify({ result: "PASS", feature: "operation_suspension", tests: passed }));
