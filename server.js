@@ -22,7 +22,7 @@ import { buildDatabaseConfig, isTlsVerificationError, sessionTimeoutSql } from "
 import { CSP_REPORT_PATH, createCspReportStore, helmetCspReportOnly, normalizeCspReports } from "./lib/csp.js";
 import { accountCacheTtlFromEnv, createAccountCache } from "./lib/session-account-cache.js";
 import { createRequestTiming } from "./lib/request-timing.js";
-import { createSuspensionMiddleware, publicSuspension, readSuspension, startupLogLine } from "./lib/operation-suspension.js";
+import { createSocketSuspensionGuard, createSuspensionMiddleware, publicSuspension, readSuspension, startupLogLine } from "./lib/operation-suspension.js";
 import { createAdaptiveRunner } from "./lib/adaptive-parallel.js";
 import { createAnotaAiClient, normalizeAnotaAiOrder } from "./lib/anotaai.js";
 import { createLongeService } from "./lib/longe-service.js";
@@ -193,13 +193,11 @@ app.use("/api", (req, res, next) => {
   next();
 });
 
-// Modo suspenso (DESPACHEFULL_SUSPENSO no Render): bloqueia só o que inicia
-// trabalho novo. Fica antes de todas as rotas para valer em qualquer caminho.
+// Modo suspenso (DESPACHEFULL_SUSPENSO no Render): fecha o app para todos
+// (login, sessão, API e tempo real). Fica antes de todas as rotas.
 const OPERATION_SUSPENSION = readSuspension(process.env);
 console.log(startupLogLine(OPERATION_SUSPENSION));
-app.use(createSuspensionMiddleware(OPERATION_SUSPENSION, {
-  onBlocked: (req, route) => console.info(`Suspenso: ${route.label} recusada (usuário ${req.session?.user?.id ?? "anônimo"}).`)
-}));
+app.use(createSuspensionMiddleware(OPERATION_SUSPENSION));
 
 const loginIpBurstLimiter = rateLimit({
   // Proteção contra flood: permite uma operação inteira entrar ao mesmo tempo.
@@ -4718,6 +4716,8 @@ async function ensureVapidConfig(subject) {
 }
 
 async function sendPushToAdmins(notification) {
+  // App suspenso: nenhum aviso chega ao celular do admin.
+  if (OPERATION_SUSPENSION.suspended) return;
   const config = await getVapidConfig();
   if (!config) return;
 
@@ -12749,6 +12749,7 @@ app.get("/{*splat}", (req, res, next) => {
   res.sendFile(path.join(__dirname, "public", "index.html"));
 });
 
+io.use(createSocketSuspensionGuard(OPERATION_SUSPENSION));
 io.use(async (socket, next) => {
   try {
     const sessionUser = socket.request.session?.user;

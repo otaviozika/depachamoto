@@ -138,14 +138,16 @@ Quem decide se o app funciona para a loja é quem administra o Render — não e
 
 **Desligar:** Render → serviço `despachefull` → **Environment** → `DESPACHEFULL_SUSPENSO` = `true` → **Save and deploy**. Em cerca de 1 minuto:
 
-- ninguém consegue confirmar presença no turno, abrir pré-saída, registrar saída (motoboy ou saída manual do admin) nem incluir pedido extra na rota;
-- tudo o que **já saiu termina normalmente**: confirmação de entrega (iFood com código e Anota AI), ocorrências, liberação e transferência pelo admin, histórico, pagamentos, fechamento do dia e planilhas;
-- o app mostra um aviso vermelho no topo para motoboys e admin. Para trocar o texto, use `DESPACHEFULL_SUSPENSO_MENSAGEM` (opcional);
-- saídas guardadas sem internet no celular **não se perdem**: ficam no aparelho e só são enviadas depois que o app voltar.
+- o app mostra **só uma tela com a mensagem** para todo mundo: ninguém faz login (motoboy ou admin), sessões já abertas param de funcionar e o tempo real é recusado;
+- notificações no celular do admin param;
+- continuam no ar apenas o teste de saúde do Render, a página pública da Old Man (`/oldman/`) e a fila da Tagme;
+- para trocar o texto da tela, use `DESPACHEFULL_SUSPENSO_MENSAGEM` (opcional, até 240 caracteres).
 
-**Religar:** apagar `DESPACHEFULL_SUSPENSO` (ou colocar `false`) → **Save and deploy**.
+**Atenção:** com o app suspenso ninguém confirma entregas que já estavam na rua nem fecha o dia. Prefira suspender **fora do turno, depois do "Fechar o dia"**.
 
-Nenhum dado é apagado em nenhum dos dois sentidos. Valores aceitos: `true`/`sim`/`1` (suspenso) e `false`/`nao`/`0`/vazio (funcionando); qualquer outro valor deixa o app **suspenso** por segurança e o log de início avisa. Teste: `node scripts/selftest-operation-suspension.js`.
+**Religar:** apagar `DESPACHEFULL_SUSPENSO` (ou colocar `false`) → **Save and deploy**. Quem estiver com o app aberto volta para a tela de login sozinho em até 30 segundos.
+
+Nenhum dado é apagado em nenhum dos dois sentidos; saídas guardadas sem internet no celular continuam no aparelho e são enviadas depois que o app voltar. Valores aceitos: `true`/`sim`/`1` (suspenso) e `false`/`nao`/`0`/vazio (funcionando); qualquer outro valor deixa o app **suspenso** por segurança e o log de início avisa. Teste: `node scripts/selftest-operation-suspension.js`.
 
 ## Estrutura do projeto
 
