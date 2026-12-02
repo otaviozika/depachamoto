@@ -132,6 +132,21 @@ O app funciona em qualquer endereço apontado para o serviço; nada no código d
 
 Para desligar, basta apagar `CANONICAL_HOST`. Teste: `node scripts/selftest-canonical-host.js`.
 
+## Suspender o DespacheFull
+
+Quem decide se o app funciona para a loja é quem administra o Render — não existe botão no app, nem para ADMIN.
+
+**Desligar:** Render → serviço `despachefull` → **Environment** → `DESPACHEFULL_SUSPENSO` = `true` → **Save and deploy**. Em cerca de 1 minuto:
+
+- ninguém consegue confirmar presença no turno, abrir pré-saída, registrar saída (motoboy ou saída manual do admin) nem incluir pedido extra na rota;
+- tudo o que **já saiu termina normalmente**: confirmação de entrega (iFood com código e Anota AI), ocorrências, liberação e transferência pelo admin, histórico, pagamentos, fechamento do dia e planilhas;
+- o app mostra um aviso vermelho no topo para motoboys e admin. Para trocar o texto, use `DESPACHEFULL_SUSPENSO_MENSAGEM` (opcional);
+- saídas guardadas sem internet no celular **não se perdem**: ficam no aparelho e só são enviadas depois que o app voltar.
+
+**Religar:** apagar `DESPACHEFULL_SUSPENSO` (ou colocar `false`) → **Save and deploy**.
+
+Nenhum dado é apagado em nenhum dos dois sentidos. Valores aceitos: `true`/`sim`/`1` (suspenso) e `false`/`nao`/`0`/vazio (funcionando); qualquer outro valor deixa o app **suspenso** por segurança e o log de início avisa. Teste: `node scripts/selftest-operation-suspension.js`.
+
 ## Estrutura do projeto
 
 - `server.js`: servidor, regras de negócio e integração com o banco.

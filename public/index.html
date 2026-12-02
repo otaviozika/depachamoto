@@ -1019,6 +1019,8 @@
 .staging-banner{display:none;position:sticky;top:0;z-index:99999;padding:8px 14px;text-align:center;background:#f59e0b;color:#111827;font-size:12px;font-weight:950;letter-spacing:.55px;border-bottom:1px solid rgba(0,0,0,.22)}
 body.staging-mode .staging-banner{display:block}
 body.staging-mode .staging-banner span{opacity:.82;font-weight:800;letter-spacing:0}
+.suspension-banner{display:none;position:sticky;top:0;z-index:99998;padding:10px 16px;text-align:center;background:#7f1d1d;color:#fff;font-size:13px;font-weight:800;line-height:1.35;border-bottom:1px solid rgba(0,0,0,.28)}
+body.suspended-mode .suspension-banner{display:block}
 </style>
 <link rel="stylesheet" href="/courier-dark.css?v=7">
 <!-- APPROVED COURIER DELIVERY CARD V1 -->
@@ -1207,6 +1209,7 @@ body.staging-mode .staging-banner span{opacity:.82;font-weight:800;letter-spacin
 <div id="stagingBanner" class="staging-banner" role="status">
   HOMOLOGAÇÃO SEGURA <span>• banco isolado • iFood, Anota AI e Google Planilhas sem mutações externas</span>
 </div>
+<div id="suspensionBanner" class="suspension-banner" role="alert" aria-live="assertive"></div>
 <div id="sessionBoot" class="session-boot" role="status" aria-live="polite">
   <div class="session-boot-card">
     <img class="session-boot-logo" src="/brand-wordmark-light.png" alt="DespacheFull">
@@ -2476,7 +2479,7 @@ async function api(url,opt={}){
     }
     let d={};try{d=await r.json()}catch{}
     await stopForExpiredSession(r);
-    if(!r.ok){const err=new Error(d.error||'Erro na operação.');err.status=r.status;err.code=d.code;err.payload=d;throw err}
+    if(!r.ok){if(d.code==='DESPACHEFULL_SUSPENDED')setSuspension(true,d.error);const err=new Error(d.error||'Erro na operação.');err.status=r.status;err.code=d.code;err.payload=d;throw err}
     if(d.server_now)syncServerTime(d.server_now);
     return d;
   };
@@ -2605,6 +2608,12 @@ function moveToCanonicalHost(host){
   return true;
 }
 
+function setSuspension(on,message){
+  document.body.classList.toggle('suspended-mode',!!on);
+  const banner=$('suspensionBanner');
+  if(banner)banner.textContent=on?(message||'O DespacheFull está suspenso: novas saídas estão desativadas.'):'';
+}
+
 async function loadPublicConfig(){
   try{
     const d=await api('/api/public/config');
@@ -2619,6 +2628,7 @@ async function loadPublicConfig(){
     if($('stagingBanner'))$('stagingBanner').title=staging
       ? 'Este ambiente não executa mutações em integrações externas.'
       : '';
+    setSuspension(d.suspended===true,d.suspendedMessage);
   }catch{}
 }
 
@@ -2699,6 +2709,8 @@ async function flushOfflineQueue(){
         showDepartureConfirmation(d.dispatch?.order_numbers||[],d.dispatch?.departed_at||new Date().toISOString(),false);
       }catch(err){
         if(err.status===401||err.status===403)break;
+        // Suspenso: a saída fica guardada no celular e só é enviada quando o app voltar.
+        if(err.code==='DESPACHEFULL_SUSPENDED')break;
         if(err.code==='RECENT_ORDER_CONFIRMATION'){
           const names=(err.payload?.recent||[]).map(x=>`${x.order_number} (${x.courier_name})`).join(', ');
           if(confirm(`Pedido(s) usado(s) recentemente: ${names}. Sincronizar mesmo assim?`)){
@@ -7405,6 +7417,7 @@ function ensureRealtimeConnected(){
 }
 socket.on('connect',()=>{
   updateConnectionState();
+  loadPublicConfig();
   if(me?.role==='courier'){
     flushOfflineQueue();
     queueRealtimeRefresh('courier-reconnect',()=>loadCourier(),250,{visibleOnly:true});
