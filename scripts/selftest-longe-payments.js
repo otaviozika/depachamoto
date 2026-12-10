@@ -12,6 +12,7 @@ import { LONGE_STORE, destinationPoint, haversineMeters, longeUnitAmount, modeAt
 import { calculateShiftPayment, defaultShiftPaymentRule } from "../lib/payment-shifts.js";
 import { normalizeShiftCode, shiftLabel } from "../lib/operational-shift.js";
 import { paymentDayTotalFormula, paymentRowsToDailySheetData } from "../lib/google-sheets.js";
+import { courierPushMessages, paymentPushFor } from "../lib/courier-push.js";
 
 const source = fs.readFileSync(new URL("../server.js", import.meta.url), "utf8");
 assert.ok(source.includes("payment-longe-backend-v1"), "contagem LONGE manual presente no servidor");
@@ -43,6 +44,8 @@ const context = vm.createContext({
   getSPDate: async () => clock.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }),
   audit: async (userId, action, entity, entityId, details) => query("INSERT INTO audit_logs(user_id,action,entity,entity_id,details) VALUES($1,$2,$3,$4,$5)", [userId, action, entity, entityId, JSON.stringify(details)]),
   emitRealtime: (event, payload) => events.push({ event, payload }),
+  notifyCourier: (courierId, message) => events.push({ event: "push", courierId, message }),
+  paymentPushFor, courierPushMessages,
   auth() {}, adminOnly() {}, asyncRoute: fn => fn,
   app: { put: (route, ...fns) => { handlers["PUT " + route] = fns.at(-1); }, get: (route, ...fns) => { handlers["GET " + route] = fns.at(-1); } }
 });
@@ -259,8 +262,17 @@ await test("correção manual com motivo no histórico; turno conferido/pago nã
 });
 
 await test("pedido pago antes da ativação continua igual depois dela", async () => {
+  const pushesBefore = events.filter(e => e.event === "push" && e.message).length;
   const paidBefore = await put("2026-10-17", 2, { shift_code: "LUNCH", status: "PAID", payment_method: "Dinheiro" });
   assert.equal(paidBefore.payload.payment.longe_count, 0);
+  // O motoboy recebe "Pagamento feito" com o valor, só no celular dele.
+  const paidPush = events.filter(e => e.event === "push" && e.message).slice(pushesBefore);
+  assert.equal(paidPush.length, 1);
+  assert.equal(paidPush[0].courierId, 2);
+  assert.equal(paidPush[0].message.kind, "payment_paid");
+  assert.match(paidPush[0].message.message, /^Seu pagamento de Almoço 17\/10 foi pago: R\$ [\d.,]+ \(Dinheiro\)\.$/);
+  await put("2026-10-17", 2, { shift_code: "LUNCH", status: "PAID", payment_method: "Dinheiro" });
+  assert.equal(events.filter(e => e.event === "push" && e.message).length, pushesBefore + 1, "salvar de novo como pago não repete o aviso");
   const snapshot = (await rowOf("2026-10-17")).total_amount;
   await service.classifyPending();
   assert.equal((await rowOf("2026-10-17")).total_amount, snapshot);
