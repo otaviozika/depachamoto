@@ -23,7 +23,7 @@ import { CSP_REPORT_PATH, createCspReportStore, helmetCspReportOnly, normalizeCs
 import { accountCacheTtlFromEnv, createAccountCache } from "./lib/session-account-cache.js";
 import { createRequestTiming } from "./lib/request-timing.js";
 import { createSocketSuspensionGuard, createSuspensionMiddleware, publicSuspension, readSuspension, startupLogLine } from "./lib/operation-suspension.js";
-import { claimCourierPush, courierOnRouteForOrder, courierPushMessages, paymentPushFor } from "./lib/courier-push.js";
+import { claimCourierPush, courierOnRouteForOrder, courierPushMessages, ifoodOrderNumberForPush, paymentPushFor } from "./lib/courier-push.js";
 import { ANNOUNCEMENT_PUSH_TTL_SECONDS, announcementPushPayload, pushTestPayload, createAnnouncement, currentAnnouncementForUser, endAnnouncement, listAnnouncements, markAnnouncementRead, normalizeAnnouncementInput, parseAnnouncementId, pushDeviceCounts, pushSubscriptionsFor, recordAnnouncementPush, sendWebPush } from "./lib/announcements.js";
 import { createAdaptiveRunner } from "./lib/adaptive-parallel.js";
 import { createAnotaAiClient, normalizeAnotaAiOrder } from "./lib/anotaai.js";
@@ -7471,6 +7471,18 @@ app.get("/api/courier/ifood/deliveries", auth, courierOnly, asyncRoute(async (re
 
 let ifoodDeliveryEffectsRunning = false;
 
+// Código do cliente aceito e pedido com baixa de entregue: o motoboy recebe
+// "Pedido confirmado" no celular. A chave garante um aviso só por pedido,
+// mesmo que a baixa seja reprocessada.
+function notifyDeliveryConfirmed(row) {
+  if (OPERATION_SUSPENSION.suspended || !row?.courier_id || !row?.ifood_order_id) return;
+  ifoodOrderNumberForPush(pool, row.ifood_order_id)
+    .then(orderNumber => notifyCourier(row.courier_id,
+      courierPushMessages.deliveryConfirmed({ platform: "ifood", orderNumber }),
+      { uniqueKey: `delivered:ifood:${row.ifood_order_id}` }))
+    .catch(err => console.error("Aviso de entrega confirmada falhou:", err.message));
+}
+
 async function runIfoodDeliveryEffects() {
   if (ifoodDeliveryEffectsRunning) return;
   ifoodDeliveryEffectsRunning = true;
@@ -7485,6 +7497,7 @@ async function runIfoodDeliveryEffects() {
           actorUserId:row.courier_id, source:"AUTO_IFOOD_VERIFIED"
         });
         const done = await finishIfoodDeliveryEffects(pool,row);
+        if (done.rowCount) notifyDeliveryConfirmed(row);
         if (done.rowCount) await auditBestEffort(
           row.courier_id, "IFOOD_DELIVERY_CODE_VERIFIED", "ifood_order", row.ifood_order_id,
           { dispatch_id:row.dispatch_id, http_status:row.last_http_status }
