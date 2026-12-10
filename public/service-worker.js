@@ -53,8 +53,10 @@ self.addEventListener("notificationclick", event => {
 self.addEventListener("push", event => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch {}
+  const announcement = data.kind === "announcement";
   event.waitUntil(self.registration.showNotification(data.title || "DespacheFull", {
     body: data.message || "Novo alerta operacional.", icon: "/app-icon-192.png", badge: "/app-icon-192.png",
-    tag: data.id ? `despachefull-${data.id}` : "despachefull-alert", renotify: true, data: { url: "/" }
+    tag: data.tag || (data.id ? `despachefull-${data.id}` : "despachefull-alert"), renotify: true,
+    requireInteraction: announcement, data: { url: "/" }
   }));
 });
