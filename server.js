@@ -23,6 +23,7 @@ import { CSP_REPORT_PATH, createCspReportStore, helmetCspReportOnly, normalizeCs
 import { accountCacheTtlFromEnv, createAccountCache } from "./lib/session-account-cache.js";
 import { createRequestTiming } from "./lib/request-timing.js";
 import { createSocketSuspensionGuard, createSuspensionMiddleware, publicSuspension, readSuspension, startupLogLine } from "./lib/operation-suspension.js";
+import { ANNOUNCEMENT_PUSH_TTL_SECONDS, announcementPushPayload, createAnnouncement, currentAnnouncementForUser, endAnnouncement, listAnnouncements, markAnnouncementRead, normalizeAnnouncementInput, parseAnnouncementId, pushDeviceCounts, pushSubscriptionsFor, recordAnnouncementPush, sendWebPush } from "./lib/announcements.js";
 import { createAdaptiveRunner } from "./lib/adaptive-parallel.js";
 import { createAnotaAiClient, normalizeAnotaAiOrder } from "./lib/anotaai.js";
 import { createLongeService } from "./lib/longe-service.js";
@@ -475,6 +476,26 @@ CREATE TABLE IF NOT EXISTS push_subscriptions (
   user_agent TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS announcements (
+  id BIGSERIAL PRIMARY KEY,
+  title TEXT NOT NULL,
+  message TEXT NOT NULL,
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  ended_at TIMESTAMPTZ,
+  push_sent INTEGER,
+  push_failed INTEGER
+);
+
+CREATE INDEX IF NOT EXISTS idx_announcements_created ON announcements(created_at DESC);
+
+CREATE TABLE IF NOT EXISTS announcement_reads (
+  announcement_id BIGINT NOT NULL REFERENCES announcements(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  read_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (announcement_id, user_id)
 );
 
 CREATE TABLE IF NOT EXISTS system_errors (
@@ -1589,6 +1610,7 @@ const ADMIN_ONLY_REALTIME_EVENTS = new Set([
 ]);
 
 const COURIER_SCOPED_REALTIME_EVENTS = new Set([
+  "announcement:changed",
   "dispatch:changed",
   "attendance:changed",
   "payment:changed",
@@ -4715,44 +4737,56 @@ async function ensureVapidConfig(subject) {
   return config;
 }
 
+// O serviço de push só aceita contato https: ou mailto:. Endereço salvo como
+// http (ambiente local ou antigo) vira https para não derrubar o envio.
+function vapidSubject(subject) {
+  const value = String(subject || "");
+  return /^(https:|mailto:)/i.test(value) ? value : value.replace(/^http:/i, "https:");
+}
+
 async function sendPushToAdmins(notification) {
   // App suspenso: nenhum aviso chega ao celular do admin.
   if (OPERATION_SUSPENSION.suspended) return;
   const config = await getVapidConfig();
   if (!config) return;
 
-  webpush.setVapidDetails(config.subject, config.publicKey, config.privateKey);
+  webpush.setVapidDetails(vapidSubject(config.subject), config.publicKey, config.privateKey);
 
-  const subs = (await pool.query(`
-    SELECT id,endpoint,p256dh,auth
-    FROM push_subscriptions
-    ORDER BY id
-  `)).rows;
-
+  // Alertas operacionais vão só para celulares de admin; motoboys com
+  // notificação ativada recebem apenas o "Aviso para todos".
+  const subs = await pushSubscriptionsFor(pool, { roles: ["admin"] });
   if (!subs.length) return;
 
-  const payload = JSON.stringify({
-    id: notification.id,
-    title: notification.title,
-    message: notification.message,
-    severity: notification.severity,
-    type: notification.type
+  await sendWebPush({
+    webpush,
+    db: pool,
+    subscriptions: subs,
+    payload: {
+      id: notification.id,
+      title: notification.title,
+      message: notification.message,
+      severity: notification.severity,
+      type: notification.type
+    },
+    ttl: 120
   });
+}
 
-  await Promise.allSettled(subs.map(async sub => {
-    try {
-      await webpush.sendNotification({
-        endpoint: sub.endpoint,
-        keys: { p256dh: sub.p256dh, auth: sub.auth }
-      }, payload, { TTL: 120 });
-    } catch (err) {
-      if (err?.statusCode === 404 || err?.statusCode === 410) {
-        await pool.query("DELETE FROM push_subscriptions WHERE id=$1", [sub.id]);
-      } else {
-        throw err;
-      }
-    }
-  }));
+// Push do "Aviso para todos": admins e motoboys, menos quem enviou.
+async function sendAnnouncementPush(announcement, senderId) {
+  const config = await getVapidConfig();
+  if (!config) return { sent: 0, failed: 0, removed: 0, devices: 0 };
+  webpush.setVapidDetails(vapidSubject(config.subject), config.publicKey, config.privateKey);
+  const subs = await pushSubscriptionsFor(pool, { roles: ["admin", "courier"], excludeUserId: senderId });
+  const result = await sendWebPush({
+    webpush,
+    db: pool,
+    subscriptions: subs,
+    payload: announcementPushPayload(announcement),
+    ttl: ANNOUNCEMENT_PUSH_TTL_SECONDS,
+    urgency: "high"
+  });
+  return { ...result, devices: subs.length };
 }
 
 function normalizeQueuedDepartureTime(value) {
@@ -9471,6 +9505,117 @@ app.post("/api/admin/push/subscribe", auth, adminOnly, asyncRoute(async (req, re
 app.delete("/api/admin/push/subscribe", auth, adminOnly, asyncRoute(async (req, res) => {
   const endpoint = String(req.body.endpoint || "");
   if (endpoint) await pool.query("DELETE FROM push_subscriptions WHERE endpoint=$1", [endpoint]);
+  res.json({ ok: true });
+}));
+
+// Notificações no celular para qualquer conta (admin ou motoboy). O aparelho
+// fica ligado a quem está logado; motoboys só recebem o "Aviso para todos".
+app.post("/api/push/configure", auth, asyncRoute(async (req, res) => {
+  const subject = `${req.protocol}://${req.get("host")}`;
+  const config = await ensureVapidConfig(subject);
+  res.json({ publicKey: config.publicKey });
+}));
+
+app.post("/api/push/subscribe", auth, asyncRoute(async (req, res) => {
+  const sub = req.body.subscription || {};
+  const endpoint = String(sub.endpoint || "");
+  const p256dh = String(sub.keys?.p256dh || "");
+  const authKey = String(sub.keys?.auth || "");
+
+  if (!/^https:\/\/\S+$/.test(endpoint) || endpoint.length > 1000 || !p256dh || p256dh.length > 300 || !authKey || authKey.length > 300) {
+    return res.status(400).json({ error: "Assinatura de notificação inválida." });
+  }
+
+  const previous = (await pool.query("SELECT user_id FROM push_subscriptions WHERE endpoint=$1", [endpoint])).rows[0];
+  await pool.query(`
+    INSERT INTO push_subscriptions(user_id,endpoint,p256dh,auth,user_agent,last_seen_at)
+    VALUES($1,$2,$3,$4,$5,NOW())
+    ON CONFLICT(endpoint) DO UPDATE SET
+      user_id=EXCLUDED.user_id,
+      p256dh=EXCLUDED.p256dh,
+      auth=EXCLUDED.auth,
+      user_agent=EXCLUDED.user_agent,
+      last_seen_at=NOW()
+  `, [
+    req.session.user.id,
+    endpoint,
+    p256dh,
+    authKey,
+    String(req.get("user-agent") || "").slice(0, 300)
+  ]);
+
+  // O app confirma a assinatura a cada login; só registra quando o celular é novo
+  // ou passou para outra pessoa.
+  if (Number(previous?.user_id) !== Number(req.session.user.id)) {
+    await audit(req.session.user.id, "PUSH_SUBSCRIBED", "push", null, {});
+  }
+  res.json({ ok: true });
+}));
+
+app.delete("/api/push/subscribe", auth, asyncRoute(async (req, res) => {
+  const endpoint = String(req.body.endpoint || "");
+  if (endpoint) {
+    await pool.query("DELETE FROM push_subscriptions WHERE endpoint=$1 AND user_id=$2", [endpoint, req.session.user.id]);
+  }
+  res.json({ ok: true });
+}));
+
+// Aviso para todos.
+const announcementLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  limit: 5,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  keyGenerator: req => `announcement:${req.session?.user?.id || "anon"}`,
+  skipFailedRequests: true,
+  message: { error: "Muitos avisos seguidos. Aguarde alguns minutos para enviar outro.", code: "ANNOUNCEMENT_RATE_LIMIT" }
+});
+
+app.get("/api/announcements/current", auth, asyncRoute(async (req, res) => {
+  const announcement = await currentAnnouncementForUser(pool, req.session.user.id);
+  res.json({ announcement });
+}));
+
+app.post("/api/announcements/:id/read", auth, asyncRoute(async (req, res) => {
+  const id = parseAnnouncementId(req.params.id);
+  const found = await markAnnouncementRead(pool, id, req.session.user.id);
+  if (!found) return res.status(404).json({ error: "Aviso não encontrado." });
+  res.json({ ok: true });
+}));
+
+app.get("/api/admin/announcements", auth, adminOnly, asyncRoute(async (req, res) => {
+  const [rows, devices] = await Promise.all([listAnnouncements(pool), pushDeviceCounts(pool)]);
+  res.json({ rows, devices });
+}));
+
+app.post("/api/admin/announcements", auth, adminOnly, announcementLimiter, asyncRoute(async (req, res) => {
+  const input = normalizeAnnouncementInput(req.body || {});
+  const senderId = req.session.user.id;
+  const announcement = await createAnnouncement(pool, { ...input, createdBy: senderId });
+  emitRealtime("announcement:changed", { all: true, id: announcement.id });
+
+  let push = { sent: 0, failed: 0, removed: 0, devices: 0 };
+  try {
+    push = await sendAnnouncementPush(announcement, senderId);
+    await recordAnnouncementPush(pool, announcement.id, push);
+  } catch (err) {
+    console.error("Falha ao enviar notificações do aviso:", err.message);
+  }
+
+  await audit(senderId, "ANNOUNCEMENT_SENT", "announcement", announcement.id, {
+    title: announcement.title,
+    push_sent: push.sent,
+    push_failed: push.failed
+  });
+  res.json({ announcement, push });
+}));
+
+app.post("/api/admin/announcements/:id/end", auth, adminOnly, asyncRoute(async (req, res) => {
+  const id = parseAnnouncementId(req.params.id);
+  const ended = await endAnnouncement(pool, id);
+  if (!ended) return res.status(404).json({ error: "Aviso não encontrado ou já encerrado." });
+  emitRealtime("announcement:changed", { all: true, id });
+  await audit(req.session.user.id, "ANNOUNCEMENT_ENDED", "announcement", id, {});
   res.json({ ok: true });
 }));
 

@@ -1208,7 +1208,38 @@ body.suspended-mode .suspension-screen{display:flex}
 <!-- GOOGLE MAPS NAV END -->
 
 <style>/* payment-clean-sheet-v1 */#adminApp #paymentMonthView .payment-sheet-table{min-width:1720px;width:100%;font-size:13px}#adminApp #paymentMonthView .payment-sheet-table thead th{background:#253447!important;color:#fff!important;padding:12px 9px}#adminApp #paymentMonthView .payment-sheet-table tbody td{padding:9px 8px;border-bottom:1px solid #e2e8f0!important}#adminApp #paymentMonthView .payment-sheet-table tbody tr.sheet-paid td{background:#e6f5ea;color:#14532d}#adminApp #paymentMonthView .payment-sheet-table tbody tr.sheet-pending td{background:#fff1f0;color:#7f1d1d}#adminApp #paymentMonthView .payment-sheet-wrap{max-height:65vh;overflow:auto}#adminApp #paymentMonthView .payment-month-summary{grid-template-columns:repeat(5,minmax(0,1fr))}#adminApp #paymentMonthView .payment-month-summary .metric{font-size:clamp(16px,2vw,25px)}#adminApp #paymentMonthView .payment-sheet-table input,#adminApp #paymentMonthView .payment-sheet-table select{background:#fff;color:#111827}#adminApp #paymentMonthView .payment-sheet-table input:disabled,#adminApp #paymentMonthView .payment-sheet-table select:disabled{background:transparent}@media(max-width:850px){#adminApp #paymentMonthView .payment-month-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}</style>
-<style>/* payment-longe-v1 */#adminApp [id^="payAdjustment-"]{width:82px;text-align:center;font-weight:800}</style></head>
+<style>/* payment-longe-v1 */#adminApp [id^="payAdjustment-"]{width:82px;text-align:center;font-weight:800}</style>
+<style>/* aviso-para-todos-v1 */
+.announcement-modal{position:fixed;inset:0;z-index:9000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(3,6,10,.72);backdrop-filter:blur(3px)}
+.announcement-modal.hidden{display:none}
+body.announcement-open{overflow:hidden}
+.announcement-card{width:min(460px,100%);max-height:calc(100dvh - 40px);overflow:auto;background:#101821;color:#f3f6fa;border:1px solid #2e3b4b;border-radius:18px;padding:24px 22px 20px;box-shadow:0 30px 80px rgba(0,0,0,.55)}
+.announcement-eyebrow{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#f0b642}
+.announcement-card h2{margin:10px 0 0;font-size:22px;line-height:1.25;color:#fff;overflow-wrap:anywhere}
+.announcement-message{margin:12px 0 0;font-size:16px;line-height:1.5;color:#dbe3ec;white-space:pre-wrap;overflow-wrap:anywhere}
+.announcement-meta{margin-top:14px;font-size:12px;color:#8fa0b3}
+.announcement-card .btn{width:100%;margin-top:18px;min-height:48px;font-size:16px;font-weight:800}
+#announcementForm label{display:block}
+#announcementMessageInput{width:100%;display:block;margin-top:6px;padding:12px;border:1px solid #303640;border-radius:10px;font:inherit;resize:vertical;min-height:120px}
+.announcement-form-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:8px}
+.announcement-devices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.announcement-device-count{border:1px solid #252b33;border-radius:12px;padding:14px;background:#0b1015}
+.announcement-device-count b{display:block;font-size:28px;line-height:1.1}
+.announcement-device-count span{font-size:13px;color:#9aa4b2}
+.announcement-item{padding:16px 18px;border-bottom:1px solid #252b33}
+.announcement-item:last-child{border-bottom:0}
+.announcement-item-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.announcement-item-head b{overflow-wrap:anywhere}
+.announcement-item-message{margin:6px 0 8px;white-space:pre-wrap;overflow-wrap:anywhere;color:#d1d7df}
+.announcement-item-reads{margin-top:6px}
+.announcement-item .btn{margin-top:10px}
+.courier-push-card{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:0 0 14px;padding:14px 16px;border:1px solid #34465b;border-radius:14px;background:#14202d;color:#f5f7fb}
+.courier-push-card.hidden{display:none}
+.courier-push-copy b{display:block;font-size:15px}
+.courier-push-copy span{display:block;margin-top:3px;font-size:13px;line-height:1.4;color:#aab9cb}
+.courier-push-actions{display:flex;gap:8px;flex-shrink:0}
+@media(max-width:640px){.courier-push-card{flex-direction:column;align-items:stretch}.courier-push-actions{flex-direction:column}.courier-push-actions .btn{width:100%}}
+</style></head>
 <body>
 <div id="stagingBanner" class="staging-banner" role="status">
   HOMOLOGAÇÃO SEGURA <span>• banco isolado • iFood, Anota AI e Google Planilhas sem mutações externas</span>
@@ -1955,6 +1986,43 @@ body.suspended-mode .suspension-screen{display:flex}
         </div>
       </section>
 
+      <section id="announcements" class="page">
+        <h1 class="title">Aviso para todos</h1>
+        <p class="muted">A mensagem aparece em destaque para motoboys e admins quando abrirem o app e chega como notificação nos celulares que ativaram notificações.</p>
+        <div class="security-grid" style="margin-top:18px">
+          <div class="section">
+            <div class="section-head"><b>Novo aviso</b></div>
+            <form id="announcementForm" class="form" style="padding:20px">
+              <label>Título <span class="small muted">(opcional)</span>
+                <input id="announcementTitleInput" maxlength="80" placeholder="Ex.: App de volta" autocomplete="off">
+              </label>
+              <label>Mensagem
+                <textarea id="announcementMessageInput" maxlength="500" rows="5" required placeholder="Escreva o aviso para a equipe"></textarea>
+              </label>
+              <div class="announcement-form-foot">
+                <span class="small muted"><span id="announcementCharCount">0</span>/500</span>
+                <button id="announcementSend" class="btn primary" type="submit">Enviar para todos</button>
+              </div>
+              <div id="announcementFormMsg" aria-live="polite"></div>
+            </form>
+          </div>
+          <div class="section">
+            <div class="section-head"><b>Celulares com notificação ativada</b></div>
+            <div style="padding:20px">
+              <div id="announcementDevices" class="announcement-devices">
+                <div class="announcement-device-count"><b>—</b><span>motoboys</span></div>
+                <div class="announcement-device-count"><b>—</b><span>admins</span></div>
+              </div>
+              <p class="small muted" style="margin:14px 0 0">Esses celulares recebem a notificação na hora, mesmo com o app fechado. Quem não ativou vê o aviso assim que abrir o app. O motoboy ativa no próprio app, em <b>Ativar notificações</b>.</p>
+            </div>
+          </div>
+        </div>
+        <div class="section" style="margin-top:18px">
+          <div class="section-head"><b>Avisos enviados</b><button class="btn outline" type="button" onclick="loadAdminAnnouncements()">Atualizar</button></div>
+          <div id="announcementHistory"><div class="empty">Nenhum aviso enviado.</div></div>
+        </div>
+      </section>
+
 <section id="security" class="page">
         <h1 class="title">Segurança e backup</h1><p class="muted">Controles importantes para uso diário.</p>
         <div class="security-grid" style="margin-top:18px">
@@ -2018,6 +2086,7 @@ body.suspended-mode .suspension-screen{display:flex}
         <button id="courierAccountButton" class="courier-account-trigger" type="button" aria-label="Abrir minha conta" aria-expanded="false" onclick="toggleCourierAccountMenu(event)"><span id="courierMobileAvatar">M</span></button>
         <div id="courierAccountMenu" class="courier-account-menu hidden">
           <div class="courier-account-identity"><b id="courierMobileName">Minha conta</b><span>Perfil de motoboy</span></div>
+          <button type="button" onclick="closeCourierAccountMenu();activateCourierPush()">🔔 Ativar notificações</button>
           <button type="button" onclick="closeCourierAccountMenu();openPasswordModal()">🔐 Alterar minha senha</button>
           <button class="danger-link" type="button" onclick="logout()">↪ Sair do aplicativo</button>
         </div>
@@ -2033,6 +2102,13 @@ body.suspended-mode .suspension-screen{display:flex}
     <section id="courierHomeTab" class="courier-tab-panel active" data-courier-panel="home">
       <div id="courierHome" class="courier-home-card courier-home-direct">
         <span>Hoje: <strong><span id="myToday">0</span> pedidos</strong></span>
+      </div>
+      <div id="courierPushCard" class="courier-push-card hidden" role="region" aria-label="Notificações da loja">
+        <div class="courier-push-copy"><b>🔔 Receba os avisos da loja</b><span id="courierPushHint">Ative as notificações para receber os avisos mesmo com o app fechado.</span></div>
+        <div class="courier-push-actions">
+          <button type="button" class="btn primary" onclick="activateCourierPush()">Ativar notificações</button>
+          <button type="button" class="btn outline" onclick="dismissCourierPushCard()">Agora não</button>
+        </div>
       </div>
       <div id="forcePasswordWarning" class="warning hidden"><b>Senha temporária:</b> altere sua senha antes de registrar uma nova saída.</div>
       <div id="offlineQueueStatus"></div><div id="lastDepartureConfirmation"></div>
@@ -2233,6 +2309,16 @@ body.suspended-mode .suspension-screen{display:flex}
       <button id="transferOrderBtn" type="submit" class="btn primary">Transferir pedido</button>
     </form>
     <div id="transferOrderMsg"></div>
+  </div>
+</div>
+
+<div id="announcementModal" class="announcement-modal hidden" role="dialog" aria-modal="true" aria-labelledby="announcementTitle" aria-describedby="announcementMessage">
+  <div class="announcement-card">
+    <div class="announcement-eyebrow">📣 Aviso para todos</div>
+    <h2 id="announcementTitle">Aviso para todos</h2>
+    <p id="announcementMessage" class="announcement-message"></p>
+    <div id="announcementMeta" class="announcement-meta"></div>
+    <button id="announcementOk" type="button" class="btn primary" onclick="confirmAnnouncement()">Entendi</button>
   </div>
 </div>
 
@@ -3350,6 +3436,8 @@ function showApp(){
       .finally(()=>loadCourier().then(flushOfflineQueue));
   }
   heartbeat();
+  loadCurrentAnnouncement();
+  if(me.role==='courier')refreshCourierPushCard();else syncPushSubscription();
   if(me.mustChangePassword){setTimeout(()=>openPasswordModal(true),250)}
 }
 
@@ -6470,28 +6558,10 @@ function urlBase64ToUint8Array(base64String){
   return Uint8Array.from([...raw].map(c=>c.charCodeAt(0)));
 }
 async function enableBackgroundPush(){
-  if(!('serviceWorker'in navigator)||!('PushManager'in window)||!('Notification'in window)){
-    return alert('Este navegador não oferece suporte completo ao Web Push.');
-  }
   try{
-    const permission=await Notification.requestPermission();
-    if(permission!=='granted')return updateBrowserNotificationStatus();
-
-    const cfg=await api('/api/admin/push/configure',{method:'POST'});
-    const reg=await navigator.serviceWorker.ready;
-    let sub=await reg.pushManager.getSubscription();
-    if(!sub){
-      sub=await reg.pushManager.subscribe({
-        userVisibleOnly:true,
-        applicationServerKey:urlBase64ToUint8Array(cfg.publicKey)
-      });
-    }
-    await api('/api/admin/push/subscribe',{
-      method:'POST',
-      body:JSON.stringify({subscription:sub.toJSON()})
-    });
+    const ok=await enablePushOnThisDevice();
     updateBrowserNotificationStatus();
-    alert('Push em segundo plano ativado neste aparelho.');
+    if(ok){alert('Push em segundo plano ativado neste aparelho.');loadPushStatus();}
   }catch(err){alert('Não foi possível ativar o push: '+err.message)}
 }
 async function disableBackgroundPush(){
@@ -6499,10 +6569,181 @@ async function disableBackgroundPush(){
     const reg=await navigator.serviceWorker.ready;
     const sub=await reg.pushManager.getSubscription();
     if(sub){
-      await api('/api/admin/push/subscribe',{method:'DELETE',body:JSON.stringify({endpoint:sub.endpoint})});
+      await api('/api/push/subscribe',{method:'DELETE',body:JSON.stringify({endpoint:sub.endpoint})});
       await sub.unsubscribe();
     }
     updateBrowserNotificationStatus();
+    loadPushStatus();
+  }catch(err){alert(err.message)}
+}
+
+// Notificações no celular (admin e motoboy). No iPhone só funcionam com o app
+// aberto pela tela de início.
+function pushSupportState(){
+  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  const standalone=window.matchMedia?.('(display-mode: standalone)').matches||navigator.standalone===true;
+  if('serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window)return {ok:true};
+  return {ok:false,reason:ios&&!standalone?'ios-install':'unsupported'};
+}
+async function enablePushOnThisDevice(){
+  const support=pushSupportState();
+  if(!support.ok){
+    alert(support.reason==='ios-install'
+      ?'No iPhone, primeiro adicione o DespacheFull à tela de início (botão Compartilhar → Adicionar à Tela de Início). Depois abra o app por lá e toque de novo em Ativar notificações.'
+      :'Este navegador não permite notificações. No Android, use o Chrome; no iPhone, abra o app pela tela de início.');
+    return false;
+  }
+  const permission=await Notification.requestPermission();
+  if(permission!=='granted'){
+    alert(permission==='denied'
+      ?'As notificações estão bloqueadas para o DespacheFull. Libere nas configurações do celular ou do navegador e tente de novo.'
+      :'As notificações não foram ativadas.');
+    return false;
+  }
+  const cfg=await api('/api/push/configure',{method:'POST'});
+  const reg=await navigator.serviceWorker.ready;
+  let sub=await reg.pushManager.getSubscription();
+  if(!sub){
+    sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlBase64ToUint8Array(cfg.publicKey)});
+  }
+  await api('/api/push/subscribe',{method:'POST',body:JSON.stringify({subscription:sub.toJSON()})});
+  return true;
+}
+// Se o celular já autorizou, liga o aparelho a quem acabou de entrar (sem pedir nada).
+async function syncPushSubscription(){
+  try{
+    if(!pushSupportState().ok||Notification.permission!=='granted')return false;
+    const reg=await navigator.serviceWorker.getRegistration();
+    const sub=await reg?.pushManager.getSubscription();
+    if(!sub)return false;
+    await api('/api/push/subscribe',{method:'POST',body:JSON.stringify({subscription:sub.toJSON()})});
+    return true;
+  }catch{return false}
+}
+const COURIER_PUSH_CARD_KEY='despachefull-push-card-dismissed-at';
+async function refreshCourierPushCard(){
+  const card=$('courierPushCard');
+  if(!card||me?.role!=='courier')return;
+  const support=pushSupportState();
+  let snoozed=false;
+  try{snoozed=Date.now()-Number(localStorage.getItem(COURIER_PUSH_CARD_KEY)||0)<3*86400000}catch{}
+  let show=false;
+  if(!snoozed){
+    if(support.ok){
+      if(Notification.permission==='default')show=true;
+      else if(Notification.permission==='granted')show=!(await syncPushSubscription());
+    }else if(support.reason==='ios-install')show=true;
+  }else if(support.ok)syncPushSubscription();
+  if($('courierPushHint'))$('courierPushHint').textContent=support.reason==='ios-install'
+    ?'No iPhone, adicione o app à tela de início (Compartilhar → Adicionar à Tela de Início) e abra por lá para ativar.'
+    :'Ative as notificações para receber os avisos mesmo com o app fechado.';
+  card.classList.toggle('hidden',!show);
+}
+async function activateCourierPush(){
+  try{
+    if(await enablePushOnThisDevice()){
+      try{localStorage.removeItem(COURIER_PUSH_CARD_KEY)}catch{}
+      alert('Pronto! Você vai receber os avisos da loja neste celular.');
+    }
+  }catch(err){alert('Não foi possível ativar as notificações: '+err.message)}
+  refreshCourierPushCard();
+}
+function dismissCourierPushCard(){
+  try{localStorage.setItem(COURIER_PUSH_CARD_KEY,String(Date.now()))}catch{}
+  $('courierPushCard')?.classList.add('hidden');
+}
+
+// Aviso para todos: aparece em destaque até a pessoa tocar em "Entendi".
+let currentAnnouncement=null;
+function showAnnouncement(a){
+  currentAnnouncement=a||null;
+  const modal=$('announcementModal');
+  if(!modal)return;
+  if(!currentAnnouncement){
+    modal.classList.add('hidden');
+    document.body.classList.remove('announcement-open');
+    return;
+  }
+  $('announcementTitle').textContent=a.title||'Aviso para todos';
+  $('announcementMessage').textContent=a.message||'';
+  $('announcementMeta').textContent=[a.created_by_name?`Enviado por ${a.created_by_name}`:'',a.created_at?localDate(a.created_at):''].filter(Boolean).join(' • ');
+  const wasHidden=modal.classList.contains('hidden');
+  modal.classList.remove('hidden');
+  document.body.classList.add('announcement-open');
+  if(wasHidden)setTimeout(()=>$('announcementOk')?.focus(),50);
+}
+async function loadCurrentAnnouncement(){
+  if(!me)return;
+  try{
+    const d=await api('/api/announcements/current');
+    showAnnouncement(d.announcement);
+  }catch{}
+}
+async function confirmAnnouncement(){
+  const a=currentAnnouncement;
+  if(!a)return showAnnouncement(null);
+  const btn=$('announcementOk');
+  btn.disabled=true;
+  try{
+    await api(`/api/announcements/${Number(a.id)}/read`,{method:'POST'});
+    showAnnouncement(null);
+    loadCurrentAnnouncement();
+  }catch{
+    showAnnouncement(null);
+  }finally{btn.disabled=false}
+}
+
+function updateAnnouncementCharCount(){
+  if($('announcementCharCount'))$('announcementCharCount').textContent=String($('announcementMessageInput')?.value.length||0);
+}
+function announcementHistoryItem(a){
+  const names=Array.isArray(a.read_names)?a.read_names:[];
+  const status=a.active?'<span class="badge green">Ativo</span>':'<span class="badge gray">Encerrado</span>';
+  const push=a.push_sent==null?'':` • notificação em ${Number(a.push_sent)} celular(es)`;
+  return `<div class="announcement-item">
+    <div class="announcement-item-head"><b>${escapeHtml(a.title)}</b>${status}</div>
+    <div class="announcement-item-message">${escapeHtml(a.message)}</div>
+    <div class="small muted">${localDate(a.created_at)} • por ${escapeHtml(a.created_by_name||'—')}${push}</div>
+    <div class="small announcement-item-reads"><b>Viram e confirmaram: ${Number(a.read_count)} de ${Number(a.recipients)}</b>${names.length?' — '+escapeHtml(names.join(', ')):''}</div>
+    ${a.active?`<button class="btn outline" type="button" onclick="endAnnouncementAdmin(${Number(a.id)})">Encerrar aviso</button>`:''}
+  </div>`;
+}
+async function loadAdminAnnouncements(){
+  if(me?.role!=='admin')return;
+  try{
+    const d=await api('/api/admin/announcements');
+    const dev=d.devices||{};
+    $('announcementDevices').innerHTML=`<div class="announcement-device-count"><b>${Number(dev.couriers||0)}</b><span>motoboys</span></div><div class="announcement-device-count"><b>${Number(dev.admins||0)}</b><span>admins</span></div>`;
+    $('announcementHistory').innerHTML=(d.rows||[]).map(announcementHistoryItem).join('')||'<div class="empty">Nenhum aviso enviado.</div>';
+  }catch(err){
+    $('announcementHistory').innerHTML=`<div class="msg err">${escapeHtml(err.message)}</div>`;
+  }
+}
+async function submitAnnouncement(e){
+  e.preventDefault();
+  const title=$('announcementTitleInput').value.trim();
+  const text=$('announcementMessageInput').value.trim();
+  if(!text)return message('announcementFormMsg','Escreva a mensagem do aviso.','err');
+  if(!confirm('Enviar este aviso para todos os motoboys e admins?'))return;
+  const btn=$('announcementSend');
+  btn.disabled=true;btn.textContent='Enviando…';
+  try{
+    const d=await api('/api/admin/announcements',{method:'POST',body:JSON.stringify({title,message:text})});
+    $('announcementForm').reset();
+    updateAnnouncementCharCount();
+    const p=d.push||{};
+    message('announcementFormMsg',p.devices
+      ?`Aviso enviado. Notificação entregue em ${Number(p.sent)} de ${Number(p.devices)} celular(es). Quem não ativou vê o aviso ao abrir o app.`
+      :'Aviso enviado. Ninguém ativou notificações ainda, então todos veem o aviso ao abrir o app.','ok');
+    await loadAdminAnnouncements();
+  }catch(err){message('announcementFormMsg',err.message,'err')}
+  finally{btn.disabled=false;btn.textContent='Enviar para todos'}
+}
+async function endAnnouncementAdmin(id){
+  if(!confirm('Encerrar este aviso? Ele deixa de aparecer para quem ainda não viu.'))return;
+  try{
+    await api(`/api/admin/announcements/${Number(id)}/end`,{method:'POST'});
+    await loadAdminAnnouncements();
   }catch(err){alert(err.message)}
 }
 async function loadPushStatus(){
@@ -7163,6 +7404,9 @@ const auditNames={
   COURIER_DELETE_PASSWORD_FAILED:'Senha incorreta ao excluir motoboy',
   COURIER_CREATED_APPROVED:'Motoboy criado pelo administrador',
   PASSWORD_CHANGED:'Senha alterada pelo usuário',
+  ANNOUNCEMENT_SENT:'Aviso para todos enviado',
+  ANNOUNCEMENT_ENDED:'Aviso para todos encerrado',
+  PUSH_SUBSCRIBED:'Notificações ativadas em um celular',
   PASSWORD_CHANGE_FAILED:'Tentativa de troca de senha falhou',
   PASSWORD_RESET_BY_ADMIN:'Senha redefinida pelo administrador',
   DEPARTURE_REGISTERED:'Saída registrada',
@@ -7313,7 +7557,7 @@ const adminGroups={
     ['management','Desempenho'],['report','Relatórios'],['payments','Financeiro'],['couriers','Motoboys']
   ]},
   system:{label:'Sistema',defaultPage:'alerts',tabs:[
-    ['alerts','Alertas'],['notifications','Notificações'],['security','Segurança'],['audit','Auditoria']
+    ['alerts','Alertas'],['notifications','Notificações'],['announcements','Aviso para todos'],['security','Segurança'],['audit','Auditoria']
   ]}
 };
 const adminPageGroup={
@@ -7321,7 +7565,7 @@ const adminPageGroup={
   operations:'operations',attendance:'operations',wallboard:'operations',history:'operations',conflicts:'operations',
   ifood:'ifood',anotaai:'ifood',
   management:'management',report:'management',payments:'management',couriers:'management',
-  alerts:'system',notifications:'system',security:'system',audit:'system'
+  alerts:'system',notifications:'system',announcements:'system',security:'system',audit:'system'
 };
 
 function renderAdminSubnav(groupKey,activePage){
@@ -7357,6 +7601,7 @@ async function activateAdminPage(page,explicitGroup){
   else if(page==='management')await loadManagement();
   else if(page==='payments')await loadPayments();
   else if(page==='notifications'){await loadNotifications();await loadNotificationSettings();}
+  else if(page==='announcements')await loadAdminAnnouncements();
   else if(page==='history')await loadHistory();
   else if(page==='security')await loadSecurity();
   else await loadAdmin();
@@ -7377,6 +7622,8 @@ $('deleteCourierForm').onsubmit=submitDeleteCourier;
 $('myPixForm').onsubmit=saveMyPix;
 $('deliveryConfirmForm').onsubmit=submitDeliveryConfirmation;
 $('passwordForm').onsubmit=changePassword;
+$('announcementForm').onsubmit=submitAnnouncement;
+$('announcementMessageInput').addEventListener('input',updateAnnouncementCharCount);
 $('manualDispatchForm').onsubmit=submitManualDispatch;
 $('attendanceManualForm').onsubmit=submitManualAttendance;
 $('manualCourier').onchange=updateManualActiveInfo;
@@ -7438,6 +7685,7 @@ function ensureRealtimeConnected(){
 socket.on('connect',()=>{
   updateConnectionState();
   loadPublicConfig();
+  loadCurrentAnnouncement();
   if(me?.role==='courier'){
     flushOfflineQueue();
     queueRealtimeRefresh('courier-reconnect',()=>loadCourier(),250,{visibleOnly:true});
@@ -7522,6 +7770,11 @@ socket.on('notification:new',n=>{
   showBrowserNotification(n);
 });
 socket.on('notification:changed',()=>{if(me?.role==='admin')loadNotifications()});
+socket.on('announcement:changed',()=>{
+  if(!me)return;
+  loadCurrentAnnouncement();
+  if(me.role==='admin'&&$('announcements')?.classList.contains('active'))loadAdminAnnouncements();
+});
 socket.on('notification:settings-changed',()=>{if(me?.role==='admin')loadNotificationSettings()});
 socket.on('conflict:new',()=>{
   if(me?.role==='admin')loadConflicts();
