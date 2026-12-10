@@ -189,7 +189,7 @@ await test("rotas exigem login; envio e histórico só para admin", async () => 
   const adminPush = server.slice(server.indexOf("async function sendPushToAdmins"), server.indexOf("async function sendAnnouncementPush"));
   assert.match(adminPush, /pushSubscriptionsFor\(pool, \{ roles: \["admin"\] \}\)/);
   assert.doesNotMatch(adminPush, /FROM push_subscriptions/);
-  assert.equal((server.match(/webpush\.setVapidDetails\(vapidSubject\(config\.subject\),/g) || []).length, 3);
+  assert.equal((server.match(/webpush\.setVapidDetails\(vapidSubject\(config\.subject\),/g) || []).length, 4);
   assert.match(server.slice(server.indexOf("const announcementLimiter")), /^const announcementLimiter = rateLimit\(\{[\s\S]*?skipFailedRequests: true,/);
   assert.match(server, /CREATE TABLE IF NOT EXISTS announcements \(/);
   assert.match(server, /CREATE TABLE IF NOT EXISTS announcement_reads \(/);

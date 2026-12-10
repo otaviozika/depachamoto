@@ -23,6 +23,7 @@ import { CSP_REPORT_PATH, createCspReportStore, helmetCspReportOnly, normalizeCs
 import { accountCacheTtlFromEnv, createAccountCache } from "./lib/session-account-cache.js";
 import { createRequestTiming } from "./lib/request-timing.js";
 import { createSocketSuspensionGuard, createSuspensionMiddleware, publicSuspension, readSuspension, startupLogLine } from "./lib/operation-suspension.js";
+import { claimCourierPush, courierOnRouteForOrder, courierPushMessages, paymentPushFor } from "./lib/courier-push.js";
 import { ANNOUNCEMENT_PUSH_TTL_SECONDS, announcementPushPayload, pushTestPayload, createAnnouncement, currentAnnouncementForUser, endAnnouncement, listAnnouncements, markAnnouncementRead, normalizeAnnouncementInput, parseAnnouncementId, pushDeviceCounts, pushSubscriptionsFor, recordAnnouncementPush, sendWebPush } from "./lib/announcements.js";
 import { createAdaptiveRunner } from "./lib/adaptive-parallel.js";
 import { createAnotaAiClient, normalizeAnotaAiOrder } from "./lib/anotaai.js";
@@ -496,6 +497,13 @@ CREATE TABLE IF NOT EXISTS announcement_reads (
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   read_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   PRIMARY KEY (announcement_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS courier_push_log (
+  unique_key TEXT PRIMARY KEY,
+  courier_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 CREATE TABLE IF NOT EXISTS system_errors (
@@ -1841,6 +1849,10 @@ async function upsertAnotaAiOrder(pageId, normalized, previousOrder = undefined)
     remoteUpdatedAt,
     JSON.stringify(normalized.payload || {})
   ]);
+  if (["CANCELLED", "DENIED"].includes(String(normalized.status || "").toUpperCase()) &&
+      (!previous || Number(previous.status_code) !== Number(normalized.statusCode))) {
+    notifyCancelledOrderOnRoute("anotaai", normalized.orderId);
+  }
   return {
     inserted: !previous,
     changed: !previous || Number(previous.status_code) !== Number(normalized.statusCode) ||
@@ -4547,6 +4559,7 @@ async function syncIfoodOnce({ reason = "manual" } = {}) {
       }
 
       if (event.orderId && dispatchLifecycle === "CANCELLED") {
+        notifyCancelledOrderOnRoute("ifood", event.orderId);
         await pool.query(`
           UPDATE ifood_dispatch_jobs
           SET status='FAILED',
@@ -4787,6 +4800,43 @@ async function sendAnnouncementPush(announcement, senderId) {
     urgency: "high"
   });
   return { ...result, devices: subs.length };
+}
+
+// Notificação no celular do motoboy (só nos aparelhos dele) quando o caixa ou a
+// plataforma muda algo que é dele. Roda em segundo plano: nunca atrasa nem
+// derruba a ação de quem disparou.
+function notifyCourier(courierId, message, { uniqueKey = null } = {}) {
+  if (OPERATION_SUSPENSION.suspended) return;
+  const id = Number(courierId);
+  if (!Number.isInteger(id) || id < 1 || !message) return;
+  sendCourierPush(id, message, uniqueKey).catch(err =>
+    console.error("Notificação do motoboy falhou:", err.message)
+  );
+}
+
+async function sendCourierPush(courierId, message, uniqueKey) {
+  if (uniqueKey && !(await claimCourierPush(pool, { uniqueKey, courierId, kind: message.kind }))) return;
+  const config = await getVapidConfig();
+  if (!config) return;
+  const subs = await pushSubscriptionsFor(pool, { roles: ["courier"], onlyUserId: courierId });
+  if (!subs.length) return;
+  webpush.setVapidDetails(vapidSubject(config.subject), config.publicKey, config.privateKey);
+  const { ttl, ...payload } = message;
+  await sendWebPush({ webpush, db: pool, subscriptions: subs, payload, ttl, urgency: "high" });
+}
+
+// Pedido cancelado na plataforma com o motoboy ainda na rua. O mesmo
+// cancelamento pode chegar mais de uma vez: a chave garante um aviso só.
+function notifyCancelledOrderOnRoute(platform, orderId) {
+  if (OPERATION_SUSPENSION.suspended || !orderId) return;
+  courierOnRouteForOrder(pool, { platform, orderId })
+    .then(row => {
+      if (!row) return;
+      notifyCourier(row.courier_id,
+        courierPushMessages.orderCancelled({ platform, orderNumber: row.local_order_number }),
+        { uniqueKey: `cancel:${platform}:${orderId}` });
+    })
+    .catch(err => console.error("Aviso de cancelamento ao motoboy falhou:", err.message));
 }
 
 function normalizeQueuedDepartureTime(value) {
@@ -6806,6 +6856,7 @@ app.post("/api/admin/attendance/checkin", auth, adminOnly, asyncRoute(async (req
       attendance_date: shift.operational_date,
       shift_code: shift.shift_code
     });
+    notifyCourier(courierId, courierPushMessages.checkin({ shiftLabel: shift.shift_label }));
   }
 
   res.status(inserted.rowCount ? 201 : 200).json({
@@ -6907,6 +6958,7 @@ app.post("/api/admin/attendance/:courierId/checkout", auth, adminOnly, asyncRout
     shift_ended: true
   });
   emitRealtime("dashboard:changed");
+  notifyCourier(courierId, courierPushMessages.checkout({ shiftLabel: attendanceView.shift_label }));
 
   res.json({
     attendance: updated,
@@ -8095,6 +8147,9 @@ async function addRouteOrder(req, res, recovery) {
 
   emitRealtime('dispatch:changed',{courier_id:courierId,dispatch_id:result.dispatch.id,change:'ORDER_ADDED'});
   emitRealtime('payment:changed',{courier_id:courierId,change:'ORDER_ADDED'});
+  if (recovery) notifyCourier(courierId, completedAssignment
+    ? courierPushMessages.completedOrderAssigned({ orderNumber: orders[0] })
+    : courierPushMessages.orderAddedToRoute({ orderNumber: orders[0] }));
   if (ifoodLinks.length) emitRealtime('ifood:changed');
   if (anotaAiLinks.length) emitRealtime('anotaai:changed');
 
@@ -8851,6 +8906,13 @@ app.post("/api/admin/dispatch-orders/:orderItemId/transfer", auth, adminOnly, as
     emitRealtime("payment:changed", { courier_id: transfer.to_courier_id, change: "ORDER_TRANSFERRED" });
     emitRealtime("ifood:changed", { courier_ids: [transfer.from_courier_id, transfer.to_courier_id] });
     emitRealtime("anotaai:changed");
+    notifyCourier(transfer.to_courier_id, courierPushMessages.orderTransferredIn({ orderNumber: transfer.order_number }));
+    if (Number(transfer.from_courier_id) !== Number(transfer.to_courier_id)) {
+      notifyCourier(transfer.from_courier_id, courierPushMessages.orderTransferredOut({
+        orderNumber: transfer.order_number,
+        toName: transfer.to_courier_name
+      }));
+    }
 
     res.json({
       ok: true,
@@ -9353,6 +9415,7 @@ app.post("/api/admin/dispatches/manual", auth, adminOnly, asyncRoute(async (req,
       dispatchId: result.dispatch.id,
       uniqueKey: `manual:${result.dispatch.id}`
     });
+    notifyCourier(courierId, courierPushMessages.manualDeparture({ orderNumbers: orders }));
   }
 
   emitRealtime("dispatch:changed", { courier_id: courierId, dispatch_id: result.dispatch.id, change: "CREATED" });
@@ -11484,7 +11547,9 @@ app.put("/api/admin/payments/:date/:courierId", auth, adminOnly, asyncRoute(asyn
     [date,courierId,shift,finalRain,finalTip,finalDiscount,finalAdjustment,paymentMethod,status,notes,lock?calc.delivery_count:null,lock?calc.per_delivery:null,lock?calc.base_amount:null,lock?calc.rain_bonus:null,lock?calc.total_amount:null,pix.key,pix.type,pix.holder,pix.status,reviewedAt,lock?req.session.user.id:null,paidAt,status==='PAID'?req.session.user.id:null,lock?Number(calc.longe_count||0):null,lock?calc.longe_unit_amount:null]);}
   else {if(existing)q=await pool.query(`UPDATE courier_payments SET tip_amount=$3,discount_amount=$4,adjustment_amount=$5,payment_method=$6,status=$7,notes=$8,delivery_count_snapshot=$9,per_delivery_snapshot=$10,base_snapshot=$11,total_snapshot=$12,pix_key_snapshot=$13,pix_type_snapshot=$14,pix_holder_name_snapshot=$15,pix_status_snapshot=$16,reviewed_at=$17,reviewed_by=$18,paid_at=$19,paid_by=$20,updated_at=NOW() WHERE id=$1 AND courier_id=$2 RETURNING *`,[existing.id,courierId,finalTip,finalDiscount,finalAdjustment,paymentMethod,status,notes,lock?calc.delivery_count:null,lock?calc.per_delivery:null,lock?calc.base_amount:null,lock?calc.total_amount:null,pix.key,pix.type,pix.holder,pix.status,reviewedAt,lock?req.session.user.id:null,paidAt,status==='PAID'?req.session.user.id:null]);else q=await pool.query(`INSERT INTO courier_payments(payment_date,courier_id,tip_amount,discount_amount,adjustment_amount,payment_method,status,notes) VALUES($1::date,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,[date,courierId,finalTip,finalDiscount,finalAdjustment,paymentMethod,status,notes]);}
   const row=await buildPaymentRow(courier,q.rows[0],date,rule,liveCount,shift,worked,liveLonge);await audit(req.session.user.id,'PAYMENT_UPDATED','courier_payment',q.rows[0].id,{payment_date:date,shift_code:shift,courier_id:courierId,courier_name:courier.name,delivery_count:row.delivery_count,longe_count:row.longe_count,total_amount:row.total_amount,status,rain:finalRain});
-  emitRealtime('payment:changed',{courier_id:courierId,shift_code:shift});res.json({payment:row,message:`Pagamento de ${row.shift_label} atualizado.`,server_now:new Date().toISOString()});
+  emitRealtime('payment:changed',{courier_id:courierId,shift_code:shift});
+  notifyCourier(courierId,paymentPushFor({previousStatus:existing?.status||null,status,shiftLabel:row.shift_label,date,amount:row.total_amount,method:paymentMethod}));
+  res.json({payment:row,message:`Pagamento de ${row.shift_label} atualizado.`,server_now:new Date().toISOString()});
 }));
 
 app.get("/api/admin/payments.csv", auth, adminOnly, asyncRoute(async (req,res)=>{
@@ -12465,6 +12530,7 @@ app.post("/api/admin/couriers/:id/pix/verify", auth, adminOnly, asyncRoute(async
   emitRealtime("courier:changed");
   emitRealtime("payment:changed", { courier_id: courier.id });
   emitRealtime("pix:changed", { courier_id: courier.id });
+  if (courier.pix_status !== "VERIFIED") notifyCourier(courier.id, courierPushMessages.pixVerified());
 
   res.json({
     user: q.rows[0],
@@ -12493,6 +12559,7 @@ app.post("/api/admin/couriers/:id/reset-password", auth, adminOnly, asyncRoute(a
   });
 
   await revokeUserAccess(q.rows[0].id);
+  notifyCourier(q.rows[0].id, courierPushMessages.passwordReset());
 
   res.json({
     user: q.rows[0],
@@ -12520,6 +12587,7 @@ app.post("/api/admin/dispatches/:id/release", auth, adminOnly, asyncRoute(async 
     reason
   });
   if (!dispatch) return res.status(404).json({ error: "Saída ativa não encontrada." });
+  notifyCourier(dispatch.courier_id, courierPushMessages.released());
   res.json({ dispatch, server_now: new Date().toISOString() });
 }));
 
