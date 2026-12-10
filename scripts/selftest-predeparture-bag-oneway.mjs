@@ -58,13 +58,13 @@ test("Checked bag remains disabled and saving state is visible",()=>{
  });
  vm.runInContext(render,ctx);
  vm.runInContext("renderPreDeparture()",ctx);
- assert.match(element.innerHTML,/onchange="togglePreDepartureBag\(10\)"/);
- assert.match(element.innerHTML,/<input type="checkbox" checked disabled onchange="togglePreDepartureBag\(10\)"/);
+ // Pedido já conferido não mostra caixa (não dá para desmarcar); só o pendente de uma pré-saída antiga.
+ assert.doesNotMatch(element.innerHTML,/togglePreDepartureBag\(10\)/);
  assert.match(element.innerHTML,/onchange="togglePreDepartureBag\(20\)"/);
  assert.doesNotMatch(element.innerHTML,/onchange="togglePreDepartureBag\(20,this.checked\)"/);
  vm.runInContext("preDepartureBusy=true;preDepartureCheckingId=20;renderPreDeparture()",ctx);
- assert.match(element.innerHTML,/Salvando confirmação/);
- assert.match(element.innerHTML,/<input type="checkbox"  disabled onchange="togglePreDepartureBag\(20\)"/);
+ assert.match(element.innerHTML,/Salvando…/);
+ assert.match(element.innerHTML,/<input type="checkbox" disabled onchange="togglePreDepartureBag\(20\)"/);
 });
 
 test("Stale refresh started before a mutation cannot overwrite checked bags",async()=>{

@@ -3990,20 +3990,22 @@ function buildOrderCustomerName(payload) {
   return [first,last].filter(Boolean).join(" ");
 }
 
-function buildIfoodDeliveryAddressParts(payload) {
+// Endereço completo para o card do motoboy: rua, número, complemento, bairro,
+// cidade, UF e CEP, iguais para iFood e Anota AI.
+function buildDeliveryCardAddress(payload) {
   const order = parseJsonPayload(payload);
   if (!order) return null;
-  const address = ifoodDeliveryAddress(order);
-  const { street, number } = deliveryAddressFields(address);
-  return street || number ? { street, number } : null;
+  const { street, number, complement, neighborhood, city, state, postalCode } = deliveryAddressFields(ifoodDeliveryAddress(order));
+  if (!street && !number && !neighborhood) return null;
+  return { street, number, complement, neighborhood, city, state, postal_code: postalCode };
+}
+
+function buildIfoodDeliveryAddressParts(payload) {
+  return buildDeliveryCardAddress(payload);
 }
 
 function buildAnotaAiDeliveryCardAddress(payload) {
-  const order = parseJsonPayload(payload);
-  if (!order) return null;
-  const { street, number, complement, neighborhood, city, state } = deliveryAddressFields(ifoodDeliveryAddress(order));
-  if (!street && !number) return null;
-  return { street, number, complement, neighborhood, city, state };
+  return buildDeliveryCardAddress(payload);
 }
 
 function buildAnotaAiDeliveryDestination(payload) {
@@ -11655,6 +11657,7 @@ const preDepartureService = createPreDepartureService({
   describeOrder: preDepartureOrderDetails,
   emitRealtime,
   audit: auditBestEffort,
+  autoCheckBags: true,
   onAddressCorrected: ({ platform, externalOrderId, latitude, longitude }) => longeRule.applyOperationalLocation({ platform, externalOrderId, latitude, longitude })
 });
 await preDepartureService.recoverInterrupted();
@@ -11985,7 +11988,7 @@ async function applyOperationalAddresses(deliveries, platform) {
   for (const item of items) {
     const ov = overrides.get(item.order_id);
     if (!ov) continue;
-    item.address_parts = { ...(item.address_parts || {}), street: ov.street, number: ov.number, complement: ov.complement || "", neighborhood: ov.neighborhood, city: ov.city, state: ov.state || "" };
+    item.address_parts = { ...(item.address_parts || {}), street: ov.street, number: ov.number, complement: ov.complement || "", neighborhood: ov.neighborhood, city: ov.city, state: ov.state || "", postal_code: ov.postal_code || "" };
     item.navigation = { latitude: ov.latitude, longitude: ov.longitude, address: ov.formatted_address, address_complete: true, source: "address", prefer_coordinates: true };
     item.delivery_details = { ...(item.delivery_details || {}), complement: ov.complement || null, reference: ov.reference || null };
     item.address_override = { version: ov.version, changed_at: ov.created_at, reason: ov.reason };

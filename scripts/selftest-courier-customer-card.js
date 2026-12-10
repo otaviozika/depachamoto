@@ -34,7 +34,8 @@ assert.equal(context.buildOrderCustomerName(JSON.stringify(payload)),'João Pedr
 assert.equal(context.buildOrderCustomerName({customer:{firstName:'Ana',lastName:'Clara'}}),'Ana Clara');
 assert.equal(context.buildOrderCustomerName({customer:{name:''}}),'');
 assert.equal(JSON.stringify(context.buildIfoodDeliveryAddressParts(payload)),JSON.stringify({
-  street:'Rua Conselheiro Lafayette',number:'799'
+  street:'Rua Conselheiro Lafayette',number:'799',complement:'Apto 91',
+  neighborhood:'Barcelona',city:'São Caetano do Sul',state:'SP',postal_code:''
 }));
 assert.equal(context.buildIfoodDeliveryAddressParts({}),null);
 
@@ -113,3 +114,20 @@ for(const script of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)){
   if(script[1].trim())new vm.Script(script[1]);
 }
 console.log('PASS courier customer card: real names from both platforms, split address, copy button, navigation, safe rendering, responsive styles and JS syntax');
+
+// Endereço completo: bairro, cidade/UF e CEP aparecem no card do motoboy.
+{
+  const full={customer:{name:'Ana'},delivery:{deliveryAddress:{streetName:'Rua Alegre',streetNumber:'12',
+    neighborhood:'Santa Paula',city:'São Caetano do Sul',state:'SP',postalCode:'09541000'}}};
+  const parts=context.buildIfoodDeliveryAddressParts(full);
+  assert.equal(parts.neighborhood,'Santa Paula');
+  assert.equal(parts.postal_code,'09541-000');
+  const html=context.courierDeliveryAddressHtml({address_parts:parts,navigation:context.buildIfoodDeliveryDestination(full)});
+  assert.match(html,/Bairro:<\/b> Santa Paula/);
+  assert.match(html,/São Caetano do Sul - SP · CEP 09541-000/);
+  const copy=context.courierDeliveryCopyButton({address_parts:parts,navigation:null});
+  assert.match(copy,/Rua Alegre, 12, Santa Paula, São Caetano do Sul - SP, 09541-000/);
+  const anota=context.buildAnotaAiDeliveryCardAddress({delivery_address:{street:'Rua B',number:'5',bairro:'Olímpico',cidade:'São Caetano do Sul',uf:'SP'}});
+  assert.equal(anota.neighborhood,'Olímpico');
+  console.log('PASS full address: bairro, cidade/UF e CEP no card do iFood e do Anota AI');
+}
