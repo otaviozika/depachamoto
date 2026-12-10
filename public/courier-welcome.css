@@ -1,84 +1,12 @@
-/* DespacheFull — boas-vindas animada do motoboy. Só apresentação: não bloqueia nem altera o fluxo do app. */
-.courier-welcome{
-  position:fixed;inset:0;z-index:10050;overflow:hidden;cursor:pointer;
-  display:block;color:#f5f7fb;
-  background:radial-gradient(120% 80% at 50% 30%,#1a2331 0%,#0b1119 55%,#080b10 100%);
-  font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;
-  -webkit-tap-highlight-color:transparent;user-select:none;
-  animation:cw-overlay-in .35s ease-out both;
-}
-.courier-welcome.cw-leaving{animation:cw-overlay-out .45s ease-in forwards}
-.courier-welcome *{box-sizing:border-box}
-
-/* brilho vermelho da marca ao fundo */
-.cw-glow{position:absolute;left:50%;top:34%;width:min(560px,120vw);aspect-ratio:1;transform:translate(-50%,-50%);
-  background:radial-gradient(circle,rgba(242,41,69,.28) 0%,rgba(242,41,69,0) 62%);
-  animation:cw-pulse 2.4s ease-in-out infinite}
-
-/* linhas de velocidade */
-.cw-streaks{position:absolute;inset:0;pointer-events:none}
-.cw-streaks i{position:absolute;right:-40%;height:2px;width:34%;border-radius:2px;
-  background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.55));opacity:0;
-  animation:cw-streak 1.1s linear infinite}
-.cw-streaks i:nth-child(1){top:16%;animation-delay:.1s}
-.cw-streaks i:nth-child(2){top:27%;width:22%;animation-delay:.55s}
-.cw-streaks i:nth-child(3){top:49%;width:28%;animation-delay:.3s}
-.cw-streaks i:nth-child(4){top:58%;width:18%;animation-delay:.8s}
-.cw-streaks i:nth-child(5){top:9%;width:15%;animation-delay:.95s}
-
-/* texto que passa na tela */
-.cw-text{position:absolute;left:0;right:0;top:24%;display:grid;justify-items:center;gap:10px;padding:0 20px;text-align:center}
-.cw-line{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;will-change:transform,opacity}
-.cw-hello{font-size:clamp(38px,11vw,78px);font-weight:900;letter-spacing:-.02em;line-height:1.05;
-  animation:cw-pass 3.9s cubic-bezier(.2,.75,.25,1) .15s both}
-.cw-name{background:linear-gradient(90deg,#f22945,#ff7a59 55%,#e6a52d);-webkit-background-clip:text;background-clip:text;color:transparent}
-.cw-sub{font-size:clamp(21px,6vw,38px);font-weight:800;color:#dbe4ee;
-  animation:cw-pass 3.9s cubic-bezier(.2,.75,.25,1) .4s both}
-
-/* estrada */
-.cw-road{position:absolute;left:0;right:0;bottom:0;height:24%;min-height:120px;
-  background:linear-gradient(#1b232e,#121820);border-top:3px solid #2c3746}
-.cw-road:before{content:"";position:absolute;left:0;right:0;top:46%;height:6px;
-  background:repeating-linear-gradient(90deg,#e6a52d 0 46px,transparent 46px 96px);
-  animation:cw-lane .5s linear infinite}
-.cw-road:after{content:"";position:absolute;left:0;right:0;top:0;height:10px;background:linear-gradient(rgba(0,0,0,.35),rgba(0,0,0,0))}
-
-/* moto que passa */
-.cw-moto{position:absolute;left:0;bottom:calc(max(24%,120px) - 6px);width:clamp(170px,46vw,260px);
-  transform:translateX(-110%);animation:cw-ride 3s cubic-bezier(.45,.05,.55,.95) .55s forwards;will-change:transform}
-.cw-moto svg{display:block;width:100%;height:auto;overflow:visible;animation:cw-bounce .28s ease-in-out infinite alternate}
-.cw-wheel{transform-box:fill-box;transform-origin:center;animation:cw-spin .35s linear infinite}
-.cw-beam{animation:cw-beam 1.2s ease-in-out infinite alternate}
-.cw-puff{transform-box:fill-box;transform-origin:center;opacity:0;animation:cw-puff .7s ease-out infinite}
-.cw-puff:nth-of-type(2){animation-delay:.23s}
-.cw-puff:nth-of-type(3){animation-delay:.46s}
-
-.cw-skip{position:absolute;left:0;right:0;bottom:max(18px,env(safe-area-inset-bottom));text-align:center;
-  font-size:12px;font-weight:700;letter-spacing:.04em;color:rgba(219,228,238,.62);z-index:2}
-
-@keyframes cw-overlay-in{from{opacity:0}to{opacity:1}}
-@keyframes cw-overlay-out{to{opacity:0;visibility:hidden}}
-@keyframes cw-pulse{0%,100%{opacity:.75;transform:translate(-50%,-50%) scale(.95)}50%{opacity:1;transform:translate(-50%,-50%) scale(1.05)}}
-@keyframes cw-streak{0%{transform:translateX(0);opacity:0}15%{opacity:.8}100%{transform:translateX(-320%);opacity:0}}
-/* entra pela direita, para no centro para ser lido e sai pela esquerda */
-@keyframes cw-pass{
-  0%{transform:translateX(110vw);opacity:0}
-  22%{transform:translateX(0);opacity:1}
-  76%{transform:translateX(0);opacity:1}
-  100%{transform:translateX(-110vw);opacity:0}
-}
-@keyframes cw-lane{to{background-position:-96px 0}}
-@keyframes cw-ride{from{transform:translateX(-110%)}to{transform:translateX(calc(100vw + 10%))}}
-@keyframes cw-bounce{from{transform:translateY(0)}to{transform:translateY(-2px)}}
-@keyframes cw-spin{to{transform:rotate(360deg)}}
-@keyframes cw-beam{from{opacity:.35}to{opacity:.7}}
-@keyframes cw-puff{0%{opacity:.55;transform:translate(0,0) scale(.5)}100%{opacity:0;transform:translate(-22px,-8px) scale(1.6)}}
-
-/* quem pede menos movimento no celular vê a versão parada */
-@media(prefers-reduced-motion:reduce){
-  .courier-welcome,.courier-welcome.cw-leaving{animation-duration:.01s}
-  .cw-glow,.cw-streaks i,.cw-road:before,.cw-moto svg,.cw-wheel,.cw-beam,.cw-puff{animation:none}
-  .cw-streaks,.cw-puff{display:none}
-  .cw-hello,.cw-sub{animation:none;transform:none;opacity:1}
-  .cw-moto{animation:none;left:50%;transform:translateX(-50%)}
+/* DespacheFull — boas-vindas animada do motoboy.
+   A cena (céu, cidade, moto do Figma e texto) é um SVG movido quadro a quadro por courier-welcome.js. */
+.courier-welcome{position:fixed;inset:0;z-index:10050;overflow:hidden;background:#03050a;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;transition:opacity .45s ease}
+.courier-welcome .cw-scene{position:absolute;inset:0;width:100%;height:100%;display:block}
+.courier-welcome .cw-sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.courier-welcome .cw-skip{position:absolute;left:0;right:0;bottom:calc(18px + env(safe-area-inset-bottom,0px));text-align:center;font:600 12px/1 Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:rgba(230,236,245,.55);opacity:0;animation:cw-hint .6s ease 1.2s forwards}
+.courier-welcome.cw-leaving{opacity:0;pointer-events:none}
+@keyframes cw-hint{to{opacity:1}}
+@media (prefers-reduced-motion:reduce){
+  .courier-welcome{transition:none}
+  .courier-welcome .cw-skip{animation:none;opacity:1}
 }
