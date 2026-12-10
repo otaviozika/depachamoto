@@ -23,7 +23,7 @@ import { CSP_REPORT_PATH, createCspReportStore, helmetCspReportOnly, normalizeCs
 import { accountCacheTtlFromEnv, createAccountCache } from "./lib/session-account-cache.js";
 import { createRequestTiming } from "./lib/request-timing.js";
 import { createSocketSuspensionGuard, createSuspensionMiddleware, publicSuspension, readSuspension, startupLogLine } from "./lib/operation-suspension.js";
-import { ANNOUNCEMENT_PUSH_TTL_SECONDS, announcementPushPayload, createAnnouncement, currentAnnouncementForUser, endAnnouncement, listAnnouncements, markAnnouncementRead, normalizeAnnouncementInput, parseAnnouncementId, pushDeviceCounts, pushSubscriptionsFor, recordAnnouncementPush, sendWebPush } from "./lib/announcements.js";
+import { ANNOUNCEMENT_PUSH_TTL_SECONDS, announcementPushPayload, pushTestPayload, createAnnouncement, currentAnnouncementForUser, endAnnouncement, listAnnouncements, markAnnouncementRead, normalizeAnnouncementInput, parseAnnouncementId, pushDeviceCounts, pushSubscriptionsFor, recordAnnouncementPush, sendWebPush } from "./lib/announcements.js";
 import { createAdaptiveRunner } from "./lib/adaptive-parallel.js";
 import { createAnotaAiClient, normalizeAnotaAiOrder } from "./lib/anotaai.js";
 import { createLongeService } from "./lib/longe-service.js";
@@ -9558,6 +9558,34 @@ app.delete("/api/push/subscribe", auth, asyncRoute(async (req, res) => {
     await pool.query("DELETE FROM push_subscriptions WHERE endpoint=$1 AND user_id=$2", [endpoint, req.session.user.id]);
   }
   res.json({ ok: true });
+}));
+
+// Teste: manda uma notificação só para este celular, da própria conta.
+const pushTestLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  limit: 6,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  keyGenerator: req => `push-test:${req.session?.user?.id || "anon"}`,
+  skipFailedRequests: true,
+  message: { error: "Muitos testes seguidos. Aguarde alguns minutos.", code: "PUSH_TEST_RATE_LIMIT" }
+});
+
+app.post("/api/push/test", auth, pushTestLimiter, asyncRoute(async (req, res) => {
+  const endpoint = String(req.body?.endpoint || "");
+  const config = await getVapidConfig();
+  const subs = config && endpoint
+    ? await pushSubscriptionsFor(pool, { roles: ["admin", "courier"], onlyUserId: req.session.user.id, endpoint })
+    : [];
+  if (!subs.length) {
+    return res.status(409).json({ error: "Este celular ainda não está com as notificações ativadas.", code: "PUSH_NOT_ENABLED" });
+  }
+  webpush.setVapidDetails(vapidSubject(config.subject), config.publicKey, config.privateKey);
+  const result = await sendWebPush({ webpush, db: pool, subscriptions: subs, payload: pushTestPayload(), ttl: 300, urgency: "high" });
+  if (!result.sent) {
+    return res.status(502).json({ error: "O serviço de notificações do celular não aceitou o teste. Desative e ative as notificações de novo.", code: "PUSH_TEST_FAILED" });
+  }
+  res.json({ ok: true, sent: result.sent });
 }));
 
 // Aviso para todos.

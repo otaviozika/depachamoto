@@ -18,6 +18,7 @@ import {
   parseAnnouncementId,
   pushDeviceCounts,
   pushSubscriptionsFor,
+  pushTestPayload,
   recordAnnouncementPush,
   sendWebPush
 } from "../lib/announcements.js";
@@ -125,6 +126,19 @@ await test("alertas operacionais só para admin; aviso para todos, menos quem en
   assert.deepEqual(await pushDeviceCounts(db), { admins: 2, couriers: 1 });
 });
 
+await test("teste de notificação vai só para o celular da própria conta", async () => {
+  const own = await pushSubscriptionsFor(db, { roles: ["admin", "courier"], onlyUserId: 3, endpoint: "https://push.example/courier-3" });
+  assert.deepEqual(own.map(s => s.endpoint), ["https://push.example/courier-3"]);
+  // Celular de outra pessoa, mesmo sabendo o endereço: nada.
+  assert.deepEqual(await pushSubscriptionsFor(db, { roles: ["admin", "courier"], onlyUserId: 3, endpoint: "https://push.example/admin-1" }), []);
+  // Conta pendente ou desativada não testa.
+  assert.deepEqual(await pushSubscriptionsFor(db, { roles: ["admin", "courier"], onlyUserId: 4, endpoint: "https://push.example/pending-4" }), []);
+  assert.deepEqual(await pushSubscriptionsFor(db, { roles: ["admin", "courier"], onlyUserId: 5, endpoint: "https://push.example/inactive-5" }), []);
+  const payload = pushTestPayload();
+  assert.equal(payload.kind, "test");
+  assert.equal(payload.tag, "despachefull-teste");
+});
+
 await test("envio de push conta entregues, falhas e remove celular descartado", async () => {
   const subs = await pushSubscriptionsFor(db, { roles: ["admin", "courier"] });
   const calls = [];
@@ -166,13 +180,16 @@ await test("rotas exigem login; envio e histórico só para admin", async () => 
   assert.match(send, /audit\(senderId, "ANNOUNCEMENT_SENT"/);
   assert.match(routeBlock('app.post("/api/admin/announcements/:id/end", auth, adminOnly,'), /audit\(req\.session\.user\.id, "ANNOUNCEMENT_ENDED"/);
   routeBlock('app.post("/api/push/configure", auth,');
+  const pushTest = routeBlock('app.post("/api/push/test", auth, pushTestLimiter,');
+  assert.match(pushTest, /onlyUserId: req\.session\.user\.id, endpoint/);
+  assert.match(server.slice(server.indexOf("const pushTestLimiter")), /^const pushTestLimiter = rateLimit\(\{[\s\S]*?skipFailedRequests: true,/);
   routeBlock('app.post("/api/push/subscribe", auth,');
   assert.match(routeBlock('app.delete("/api/push/subscribe", auth,'), /WHERE endpoint=\$1 AND user_id=\$2/);
   assert.match(server, /const COURIER_SCOPED_REALTIME_EVENTS = new Set\(\[\n  "announcement:changed",/);
   const adminPush = server.slice(server.indexOf("async function sendPushToAdmins"), server.indexOf("async function sendAnnouncementPush"));
   assert.match(adminPush, /pushSubscriptionsFor\(pool, \{ roles: \["admin"\] \}\)/);
   assert.doesNotMatch(adminPush, /FROM push_subscriptions/);
-  assert.equal((server.match(/webpush\.setVapidDetails\(vapidSubject\(config\.subject\),/g) || []).length, 2);
+  assert.equal((server.match(/webpush\.setVapidDetails\(vapidSubject\(config\.subject\),/g) || []).length, 3);
   assert.match(server.slice(server.indexOf("const announcementLimiter")), /^const announcementLimiter = rateLimit\(\{[\s\S]*?skipFailedRequests: true,/);
   assert.match(server, /CREATE TABLE IF NOT EXISTS announcements \(/);
   assert.match(server, /CREATE TABLE IF NOT EXISTS announcement_reads \(/);
@@ -182,7 +199,7 @@ await test("com o app suspenso, as rotas novas ficam fechadas", async () => {
   for (const [method, path] of [
     ["GET", "/api/announcements/current"], ["POST", "/api/announcements/1/read"],
     ["GET", "/api/admin/announcements"], ["POST", "/api/admin/announcements"],
-    ["POST", "/api/push/configure"], ["POST", "/api/push/subscribe"], ["DELETE", "/api/push/subscribe"]
+    ["POST", "/api/push/configure"], ["POST", "/api/push/subscribe"], ["DELETE", "/api/push/subscribe"], ["POST", "/api/push/test"]
   ]) assert.equal(openWhenSuspended(method, path), false, `${method} ${path}`);
 });
 
@@ -201,6 +218,9 @@ await test("telas: aba do admin, aviso em destaque, botão do motoboy e notifica
   assert.match(html, /<div id="courierPushCard" class="courier-push-card hidden"/);
   assert.match(html, /api\('\/api\/push\/subscribe',\{method:'POST'/);
   assert.match(html, /ANNOUNCEMENT_SENT:'Aviso para todos enviado'/);
+  assert.match(html, /onclick="testPushOnThisDevice\(\)">🔔 Ativar e testar neste celular/);
+  assert.match(html, /onclick="testPushOnThisDevice\(\)">Enviar teste para este aparelho/);
+  assert.match(html, /api\('\/api\/push\/test',\{method:'POST',body:JSON\.stringify\(\{endpoint:sub\.endpoint\}\)\}\)/);
   assert.match(sw, /tag: data\.tag \|\| \(data\.id \? `despachefull-\$\{data\.id\}` : "despachefull-alert"\)/);
   // Perfis continuam só ADMIN e MOTOBOY; nada de KDS/telão novo.
   assert.doesNotMatch(html.slice(html.indexOf('<section id="announcements"'), html.indexOf('<section id="security"')), /kds|telão|wallboard/i);
