@@ -1976,6 +1976,7 @@ body.announcement-open{overflow:hidden}
               <p class="muted">Ative Web Push para receber alertas compatíveis mesmo com o DespacheFull fechado. A permissão depende do navegador/aparelho.</p>
               <button class="btn primary" onclick="enableBackgroundPush()">Ativar push em segundo plano</button>
               <button class="btn outline" style="margin-left:6px" onclick="disableBackgroundPush()">Desativar neste aparelho</button>
+              <button class="btn outline" style="margin-left:6px" onclick="testPushOnThisDevice()">Enviar teste para este aparelho</button>
               <p id="browserNotificationStatus" class="small muted" style="margin-top:12px"></p>
             </div>
           </div>
@@ -2014,6 +2015,8 @@ body.announcement-open{overflow:hidden}
                 <div class="announcement-device-count"><b>—</b><span>admins</span></div>
               </div>
               <p class="small muted" style="margin:14px 0 0">Esses celulares recebem a notificação na hora, mesmo com o app fechado. Quem não ativou vê o aviso assim que abrir o app. O motoboy ativa no próprio app, em <b>Ativar notificações</b>.</p>
+              <button class="btn outline" type="button" style="margin-top:14px" onclick="testPushOnThisDevice()">🔔 Ativar e testar neste celular</button>
+              <p class="small muted" style="margin:8px 0 0">O teste chega só no aparelho em que você tocar. Ninguém da equipe recebe.</p>
             </div>
           </div>
         </div>
@@ -6639,11 +6642,30 @@ async function refreshCourierPushCard(){
     :'Ative as notificações para receber os avisos mesmo com o app fechado.';
   card.classList.toggle('hidden',!show);
 }
+// Teste: notificação só para este celular (não vai para a equipe).
+async function sendPushTestToThisDevice(){
+  const reg=await navigator.serviceWorker.ready;
+  const sub=await reg.pushManager.getSubscription();
+  if(!sub)throw new Error('Este celular ainda não está com as notificações ativadas.');
+  return api('/api/push/test',{method:'POST',body:JSON.stringify({endpoint:sub.endpoint})});
+}
+async function testPushOnThisDevice(){
+  try{
+    if(!(await enablePushOnThisDevice()))return;
+    await sendPushTestToThisDevice();
+    alert('Notificação de teste enviada só para este celular. Ela aparece em alguns segundos, mesmo se você sair do app.');
+  }catch(err){alert('Não foi possível testar: '+err.message)}
+  if(me?.role==='admin'){updateBrowserNotificationStatus();loadPushStatus();loadAdminAnnouncements();}
+}
 async function activateCourierPush(){
   try{
     if(await enablePushOnThisDevice()){
       try{localStorage.removeItem(COURIER_PUSH_CARD_KEY)}catch{}
-      alert('Pronto! Você vai receber os avisos da loja neste celular.');
+      let tested=false;
+      try{await sendPushTestToThisDevice();tested=true}catch{}
+      alert(tested
+        ?'Pronto! Mandamos uma notificação de teste para este celular. Os avisos da loja vão chegar assim.'
+        :'Pronto! Você vai receber os avisos da loja neste celular.');
     }
   }catch(err){alert('Não foi possível ativar as notificações: '+err.message)}
   refreshCourierPushCard();
