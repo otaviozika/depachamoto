@@ -1,4 +1,4 @@
-// Notificações no celular do motoboy (itens 1 a 7):
+// Notificações no celular do motoboy (itens 1 a 8):
 // 1 pedido cancelado na rota (iFood/Anota AI), 2 pedido colocado/lançado/
 // passado pelo caixa, 3 saída registrada pelo caixa, 4 liberado, 5 presença e
 // expediente, 6 pagamento e PIX, 7 senha redefinida.
@@ -9,6 +9,7 @@ import {
   claimCourierPush,
   courierOnRouteForOrder,
   courierPushMessages as m,
+  ifoodOrderNumberForPush,
   orderLabel,
   orderList,
   paymentPushFor
@@ -42,7 +43,8 @@ await test("mensagens curtas, com etiqueta e sem dados do cliente", async () => 
     m.paymentReviewed({ shiftLabel: "Almoço", date: "2026-12-10", amount: 78 }),
     m.paymentPaid({ shiftLabel: "Janta", date: "2026-12-10", amount: 1234.5, method: "PIX" }),
     m.pixVerified(),
-    m.passwordReset()
+    m.passwordReset(),
+    m.deliveryConfirmed({ platform: "ifood", orderNumber: "#1234" })
   ];
   for (const n of all) {
     assert.ok(n.kind && n.title && n.message && n.tag && n.url === "/" && n.ttl > 0, JSON.stringify(n));
@@ -60,6 +62,8 @@ await test("mensagens curtas, com etiqueta e sem dados do cliente", async () => 
   assert.equal(all[8].message, "O caixa confirmou sua presença no turno de Almoço.");
   assert.equal(all[10].message, "Seu pagamento de Almoço 10/12 foi conferido: R$ 78,00.");
   assert.equal(all[11].message, "Seu pagamento de Janta 10/12 foi pago: R$ 1.234,50 (PIX).");
+  assert.equal(all[14].title, "Pedido confirmado");
+  assert.equal(all[14].message, "Código aceito: o pedido #1234 foi dado como entregue no iFood.");
   // Mesmo pedido = mesma etiqueta: a notificação nova substitui a anterior.
   assert.equal(all[4].tag, all[5].tag);
   assert.equal(m.orderCancelled({ platform: "ifood", orderNumber: "#57" }).tag, all[4].tag);
@@ -99,6 +103,15 @@ await test("mesmo cancelamento repetido gera um aviso só", async () => {
   assert.equal(await claimCourierPush(db, { uniqueKey: "cancel:anotaai:if-1", courierId: 2, kind: "order_cancelled" }), true);
 });
 
+await test("pedido confirmado: número da loja, um aviso só por pedido", async () => {
+  assert.equal(await ifoodOrderNumberForPush(db, "if-1"), "#1234", "usa o número da saída");
+  await pg.exec("INSERT INTO ifood_orders(order_id,display_id) VALUES ('if-3','7788')");
+  assert.equal(await ifoodOrderNumberForPush(db, "if-3"), "7788", "sem saída vinculada usa o número do iFood");
+  assert.equal(await ifoodOrderNumberForPush(db, "nao-existe"), null);
+  assert.equal(await claimCourierPush(db, { uniqueKey: "delivered:ifood:if-1", courierId: 2, kind: "delivery_confirmed" }), true);
+  assert.equal(await claimCourierPush(db, { uniqueKey: "delivered:ifood:if-1", courierId: 2, kind: "delivery_confirmed" }), false, "baixa reprocessada não repete");
+});
+
 function block(start, end) {
   const a = server.indexOf(start);
   assert.ok(a > -1, `trecho ausente: ${start}`);
@@ -107,7 +120,7 @@ function block(start, end) {
   return server.slice(a, b);
 }
 
-await test("os 7 pontos do servidor disparam a notificação certa", async () => {
+await test("os 8 pontos do servidor disparam a notificação certa", async () => {
   // 1 — cancelamento iFood e Anota AI (com chave contra repetição)
   assert.match(block('if (event.orderId && dispatchLifecycle === "CANCELLED") {', "UPDATE ifood_dispatch_links"), /notifyCancelledOrderOnRoute\("ifood", event\.orderId\);/);
   assert.match(block("async function upsertAnotaAiOrder(", "\n}\n"), /\["CANCELLED", "DENIED"\][\s\S]*Number\(previous\.status_code\) !== Number\(normalized\.statusCode\)[\s\S]*notifyCancelledOrderOnRoute\("anotaai", normalized\.orderId\);/);
@@ -127,6 +140,13 @@ await test("os 7 pontos do servidor disparam a notificação certa", async () =>
   // 6 — pagamento e PIX (PIX só quando ainda não estava confirmado)
   assert.match(block('app.put("/api/admin/payments/:date/:courierId"', "\n}));"), /notifyCourier\(courierId,paymentPushFor\(\{previousStatus:existing\?\.status\|\|null,status,/);
   assert.match(block('app.post("/api/admin/couriers/:id/pix/verify"', "\n}));"), /if \(courier\.pix_status !== "VERIFIED"\) notifyCourier\(courier\.id, courierPushMessages\.pixVerified\(\)\);/);
+  // 8 — código do cliente aceito e baixa de entregue (só depois que a baixa termina)
+  const effects = block("async function runIfoodDeliveryEffects(", "\n}\n");
+  assert.match(effects, /const done = await finishIfoodDeliveryEffects\(pool,row\);\n\s*if \(done\.rowCount\) notifyDeliveryConfirmed\(row\);/);
+  const delivered = block("function notifyDeliveryConfirmed(", "\n}\n");
+  assert.match(delivered, /if \(OPERATION_SUSPENSION\.suspended/);
+  assert.match(delivered, /courierPushMessages\.deliveryConfirmed\(\{ platform: "ifood", orderNumber \}\)/);
+  assert.match(delivered, /uniqueKey: `delivered:ifood:\$\{row\.ifood_order_id\}`/);
   // 7 — senha redefinida
   assert.match(block('app.post("/api/admin/couriers/:id/reset-password"', "\n}));"), /notifyCourier\(q\.rows\[0\]\.id, courierPushMessages\.passwordReset\(\)\);/);
 });
