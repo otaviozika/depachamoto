@@ -104,7 +104,8 @@ async function exercise(item,index,adminCookie,adminId) {
   const selections=numbers.map(order_number=>({order_number,platform:"anotaai"}));
   let pd=(await must("/api/courier/pre-departures",cookie,"POST",
     {order_numbers:numbers,order_count:2,platform_selections:selections},201)).pre_departure;
-  assert.equal(pd.counts.checked,0);
+  // Sem conferência de sacola: a pré-saída já nasce com todos os pedidos conferidos.
+  assert.equal(pd.counts.checked,pd.counts.total);
   for(const o of pd.orders) {
     pd=(await must("/api/courier/pre-departures/"+pd.id+"/orders/"+o.id+"/check",cookie,"POST",
       {composition_version:pd.composition_version,checked:true},200)).pre_departure;
