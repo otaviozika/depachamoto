@@ -100,6 +100,8 @@ for(const [index,root] of [baseline,candidate].entries()){
     await new Promise(resolve=>{if(app.exitCode!==null)return resolve();app.once('exit',resolve);setTimeout(()=>{app.kill('SIGKILL');resolve();},3000).unref();});
   }
 }
-await admin.end();assert.deepEqual(snapshots[1],snapshots[0],'Full HTTP cards must match, excluding server_now');
+await admin.end();// O card agora leva o endereço completo; a referência pode ter só rua e número.
+const sameAddress=v=>JSON.parse(JSON.stringify(v,(k,x)=>k==='address_parts'&&x?{street:x.street,number:x.number}:x));
+assert.deepEqual(sameAddress(snapshots[1]),sameAddress(snapshots[0]),'Full HTTP cards must match, excluding server_now');
 const report={engine:'PostgreSQL 17 native',syntheticOnly:true,reports,identicalHttpCards:true};
 fs.writeFileSync('test-results/egress-http.json',JSON.stringify(report,null,2));console.log('EGRESS_HTTP_JSON\n'+JSON.stringify(report,null,2));

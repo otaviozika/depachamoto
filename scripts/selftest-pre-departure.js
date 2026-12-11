@@ -133,9 +133,9 @@ include("async function applyOperationalAddresses", 'app.get("/api/admin/dashboa
 
 // Chave do serviço de rotas "configurada" (o cliente é o falso acima).
 let routesEnv = { OPENROUTESERVICE_API_KEY: "test-key" };
-const makeService = () => createPreDepartureService({
+const makeService = (extra = {}) => createPreDepartureService({
   pool, describeOrder: context.preDepartureOrderDetails, emitRealtime: context.emitRealtime, audit: context.auditBestEffort,
-  routesClientFactory, now: () => new Date(clock), logger: { error() {} }, env: routesEnv
+  routesClientFactory, now: () => new Date(clock), logger: { error() {} }, env: routesEnv, ...extra
 });
 let service = makeService();
 context.preDepartureService = service;
@@ -1146,6 +1146,41 @@ await scenario("S9", "Motoboy coloca mais uma entrega na rota com a conferência
   await query("DELETE FROM active_order_locks WHERE dispatch_id=$1", [dispatchId]);
   assert.equal((await scope("configured")).body.settings.scope, "configured");
   return "2 sacolas conferidas → saída → +1 iFood e +1 Anota AI na mesma saída (4 pedidos), rota conferida intacta e extras listados; repetição recusada";
+});
+
+await scenario("S10", "Sem conferência de sacola: pedidos entram conferidos e a saída sai direto", async () => {
+  const previous = service;
+  service = makeService({ autoCheckBags: true }); context.preDepartureService = service;
+  try {
+    await setFlags({ pre_departure: true, route_planner: false });
+    const scope = scope => call("PUT /api/admin/pre-departure/settings", { user: admin, body: { scope, flags: { pre_departure: true }, reason: "Saída sem conferência de sacola" } });
+    assert.equal((await scope("all")).body.settings.scope, "all");
+    await query("INSERT INTO users(id,name,username,password_hash,role,active,approval_status) VALUES(161,'Motoboy 161','m161','x','courier',true,'APPROVED')");
+    const orders = [await ifood(9910, at(40, 700)), await anota(9911, at(130, 900))];
+    const created = await createPd(161, orders);
+    assert.equal(created.status, 201, JSON.stringify(created.body));
+    let pd = created.body.pre_departure;
+    assert.equal(pd.counts.checked, pd.counts.total, "todas já conferidas");
+    assert.equal(pd.status, "CHECKED");
+    assert.equal(pd.can_dispatch, true, JSON.stringify(pd.blockers));
+    assert.ok(pd.orders.every(o => /Barcelona/.test(o.address?.text || "")), "endereço completo com bairro na pré-saída");
+    const bags = (await query("SELECT checked_by,checked_composition_version FROM pre_departure_orders WHERE pre_departure_id=$1 AND active", [pd.id])).rows;
+    assert.ok(bags.every(b => Number(b.checked_by) === 161 && Number(b.checked_composition_version) === pd.composition_version));
+    const extra = await ifood(9912, at(250, 600));
+    const added = await call("POST /api/courier/pre-departures/:id/orders", { user: courier(161), params: { id: String(pd.id) }, body: { order_number: extra.number, platform: "ifood", composition_version: pd.composition_version } });
+    assert.equal(added.status, 200, JSON.stringify(added.body));
+    pd = added.body.pre_departure;
+    assert.equal(pd.counts.checked, 3, "pedido acrescentado também entra conferido");
+    assert.equal(pd.can_dispatch, true, JSON.stringify(pd.blockers));
+    const out = await depart(161, pd);
+    assert.equal(out.status, 201, JSON.stringify(out.body));
+    await query("UPDATE dispatches SET status='RELEASED' WHERE id=$1", [out.body.dispatch.id]);
+    await query("DELETE FROM active_order_locks WHERE dispatch_id=$1", [out.body.dispatch.id]);
+    assert.equal((await scope("configured")).body.settings.scope, "configured");
+  } finally {
+    service = previous; context.preDepartureService = previous;
+  }
+  return "2 pedidos → pré-saída já conferida (CHECKED, pode sair) → +1 pedido conferido → saída registrada sem tocar em sacola";
 });
 
 const failed = results.filter(r => r.result === "FAIL");

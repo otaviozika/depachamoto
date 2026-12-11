@@ -48,7 +48,10 @@ try {
         outputs[v]=await Promise.all(Array.from({length:concurrency},async(_,i)=>{const start=performance.now();const value=plain(await contexts[v].delivery.getCourierIfoodDeliveries(2+i%30));latencies.push(performance.now()-start);return value;}));
         stats[v].times.push(...latencies);for(const k of ['calls','jsonResultBytes'])stats[v][k]+=meters[k];stats[v].wireBytes+=wireBytes;
       }
-      assert.deepEqual(outputs[1],outputs[0],'Public card results must be identical');
+      // O card agora leva o endereço completo (bairro, cidade, CEP). A versão de
+      // referência pode ter só rua e número: compara só esses dois campos.
+      const sameAddress=list=>JSON.parse(JSON.stringify(list,(k,v)=>k==='address_parts'&&v?{street:v.street,number:v.number}:v));
+      assert.deepEqual(sameAddress(outputs[1]),sameAddress(outputs[0]),'Public card results must be identical');
     }
     const values=stats.map(s=>({requests:s.times.length,queries:s.calls,jsonResultBytes:s.jsonResultBytes,pgWireBytes:nativeUrl?s.wireBytes:null,p50Ms:percentile(s.times,.5),p95Ms:percentile(s.times,.95),p99Ms:percentile(s.times,.99)}));
     const reduction=100*(1-values[1].jsonResultBytes/values[0].jsonResultBytes);

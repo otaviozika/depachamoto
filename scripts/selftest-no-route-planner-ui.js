@@ -46,8 +46,11 @@ test("Mandatory physical bag checks still gate the departure button",()=>{
   vm.runInContext(section("function renderPreDeparture(){","async function preDepartureAction("),ctx);
   vm.runInContext("renderPreDeparture()",ctx);
   assert.match(el.innerHTML, /disabled onclick="confirmPreDepartureDeparture\(\)"/);
-  assert.match(el.innerHTML,/1 sacola\(s\) pendente/);
-  assert.match(el.innerHTML,/checked disabled onchange="togglePreDepartureBag\(11\)"/);
+  // Sem conferência de sacola: pedido já conferido não mostra caixa; só uma pré-saída antiga pede liberação.
+  assert.match(el.innerHTML,/Libere 1 pedido\(s\)/);
+  assert.doesNotMatch(el.innerHTML,/togglePreDepartureBag\(11\)/);
+  assert.match(el.innerHTML,/onchange="togglePreDepartureBag\(12\)"/);
+  assert.doesNotMatch(el.innerHTML,/Confirmo que a comanda corresponde à sacola/);
   vm.runInContext("courierPreDeparture.pre_departure.orders[1].checked=true;courierPreDeparture.pre_departure.counts.checked=2;courierPreDeparture.pre_departure.can_dispatch=true;renderPreDeparture()",ctx);
   assert.match(el.innerHTML,/onclick="confirmPreDepartureDeparture\(\)"/);
   assert.doesNotMatch(el.innerHTML,/disabled onclick="confirmPreDepartureDeparture\(\)"/);
@@ -72,7 +75,7 @@ test("Address correction still requires Ciente and no duplicated route listing",
 
 test("Admin keeps bag control, address correction and TTL, but not automatic route",()=>{
   const admin=section("function renderPreDepartureAdmin(){","function preDepartureReason(");
-  assert.match(admin,/Conferência de sacolas/);
+  assert.match(admin,/Pré-saída e Minha Rota/);
   assert.match(admin,/Correção de endereço/);
   assert.match(admin,/Cancelar pré-saída/);
   assert.match(admin,/Expiração da pré-saída/);

@@ -107,12 +107,9 @@ async function runCourier(index) {
     });
     assert(created.status===201,"create"+index+":"+created.status+":"+JSON.stringify(created.body).slice(0,200));
     let pd = created.body.pre_departure;
-    assert(pd && pd.counts.total===2 && pd.counts.checked===0,"preliminary-count");
+    // Sem conferência de sacola: a pré-saída já nasce com os dois pedidos conferidos.
+    assert(pd && pd.counts.total===2 && pd.counts.checked===2,"preliminary-count");
     report.counts.created++;
-    const premature = await post("/api/courier/depart",cookie,{
-      pre_departure_id:pd.id,composition_version:pd.composition_version
-    });
-    assert(premature.status===409,"unverified-departure-not-blocked:"+index+":"+premature.status);
     for(const row of pd.orders) {
       const r = await post("/api/courier/pre-departures/"+pd.id+"/orders/"+row.id+"/check",cookie,
         {composition_version:pd.composition_version,checked:true});

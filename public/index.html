@@ -2923,7 +2923,7 @@ function updateCourierDepartureEligibility(){
   else if(legacyQueue)btn.textContent='🔒 Sincronize a saída pendente';
   else if(!$('departureCount').value)btn.textContent='Continuar';
   else if(!valid)btn.textContent='🔒 Valide os pedidos';
-  else btn.textContent=courierPreDeparture.enabled?.pre_departure?'📦 Conferir sacolas':'🛵 Confirmar e sair para entrega';
+  else btn.textContent='🛵 Confirmar e sair para entrega';
 
   const n=$('orderFields')?.querySelectorAll('.order-row').length||0;
   if($('addOrderBtn'))$('addOrderBtn').disabled=attendanceLocked||shiftLocked||checkinLocked||n>=5;
@@ -4455,15 +4455,29 @@ function courierDeliveryCustomerHtml(x){
     '<strong class="delivery-info-value">'+escapeHtml(name||'Não informado')+'</strong></div></div>';
 }
 
+// Bairro, cidade/UF e CEP do pedido, para o motoboy ver o endereço completo.
+function courierDeliveryLocality(x){
+  const p=x?.address_parts||{};
+  const t=v=>String(v||'').trim();
+  const cityState=[t(p.city),t(p.state)].filter(Boolean).join(' - ');
+  const cep=t(p.postal_code);
+  return {neighborhood:t(p.neighborhood),rest:[cityState,cep?'CEP '+cep:''].filter(Boolean).join(' · ')};
+}
 function courierDeliveryAddressHtml(x){
   const full=String(x?.navigation?.address||'').trim();
   const street=String(x?.address_parts?.street||'').trim();
   const number=String(x?.address_parts?.number||'').trim();
   if(!full&&!street&&!number)return '';
+  const loc=courierDeliveryLocality(x);
+  // Sem bairro/cidade separados, mostra o endereço completo recebido da plataforma.
+  const fallback=!loc.neighborhood&&!loc.rest&&street&&full&&full!==street?full:'';
+  const locality=(loc.neighborhood?'<span class="delivery-address-locality"><b>Bairro:</b> '+escapeHtml(loc.neighborhood)+'</span>':'')+
+    (loc.rest?'<span class="delivery-address-locality">'+escapeHtml(loc.rest)+'</span>':'')+
+    (fallback?'<span class="delivery-address-locality">'+escapeHtml(fallback)+'</span>':'');
   return '<div class="delivery-address-row">'+
     '<span class="delivery-info-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg></span>'+
     '<div class="delivery-info-copy"><span class="delivery-info-label">Endereço de entrega</span>'+
-    '<strong class="delivery-info-value delivery-address-street">'+escapeHtml(street||full||number)+'</strong></div>'+
+    '<strong class="delivery-info-value delivery-address-street">'+escapeHtml(street||full||number)+'</strong>'+locality+'</div>'+
     (number?'<strong class="delivery-address-number" aria-label="Número '+escapeHtml(number)+'">'+escapeHtml(number)+'</strong>':'')+
     '</div>';
 }
@@ -4486,7 +4500,8 @@ function courierDeliveryDetailsHtml(x){
 
 function courierDeliveryCopyButton(x){
   const full=String(x?.navigation?.address||'').trim();
-  const parts=[x?.address_parts?.street,x?.address_parts?.number].filter(Boolean).join(', ');
+  const p=x?.address_parts||{};
+  const parts=[[p.street,p.number].filter(Boolean).join(', '),p.neighborhood,[p.city,p.state].filter(Boolean).join(' - '),p.postal_code].filter(Boolean).join(', ');
   const address=full||parts;
   if(!address)return '';
   const complement=typeof x?.delivery_details?.complement==='string'?x.delivery_details.complement.trim():'';
@@ -4623,7 +4638,8 @@ function courierFocusOrder(x,stop){
   const display=escapeHtml(x.display_id||String(x.local_order_number||'').replace(/^#/,''));
   const street=String(x.address_parts?.street||x.navigation?.address||'').trim();
   const number=String(x.address_parts?.number||'').trim();
-  const address=[street,number].filter(Boolean).join(', ');
+  const loc=courierDeliveryLocality(x);
+  const address=[[street,number].filter(Boolean).join(', '),loc.neighborhood,loc.rest].filter(Boolean).join(' · ');
   const route=courierPreDeparture?.route;
   const blocked=route?.ack_required===true;
   const platform=String(x.platform||'ifood').toLowerCase();
@@ -4769,27 +4785,27 @@ function renderPreDeparture(){
   card.classList.toggle('hidden',!pd);
   if(!pd){card.innerHTML='';return}
   const total=pd.counts.total,checked=pd.counts.checked,allChecked=checked===total,blocked=pd.status==='BLOCKED';
-  const ack=pd.ack_required?`<div class="pd-alert"><b>O admin alterou um endereço</b>Confira o endereço destacado. A conferência das sacolas continua valendo.<button type="button" class="btn primary" ${preDepartureBusy?'disabled':''} onclick="ackPreDeparture()">Ciente</button></div>`:'';
+  const ack=pd.ack_required?`<div class="pd-alert"><b>O admin alterou um endereço</b>Confira o endereço destacado.<button type="button" class="btn primary" ${preDepartureBusy?'disabled':''} onclick="ackPreDeparture()">Ciente</button></div>`:'';
   const block=blocked?`<div class="pd-alert blocked"><b>Aguardando o admin</b>${escapeHtml(pd.blocked_reason?.message||'Pré-saída bloqueada.')}</div>`:'';
+  // A conferência de sacola foi retirada: o servidor já cria cada pedido conferido.
+  // A caixa de confirmação só aparece numa pré-saída antiga, aberta antes da mudança.
   const bags=pd.orders.map(o=>{
     const saving=preDepartureCheckingId===Number(o.id);
-    const label=o.checked?'Conferida':saving?'Salvando confirmação…':'Pendente';
-    // A confirmed bag cannot be unchecked by a second tap on the same control.
-    // To correct a real mistake, use the existing "Trocar este pedido" action.
-    return `<div class="pd-bag ${o.checked?'checked':''}">
-      <div class="pd-bag-head"><span class="pd-bag-number">${escapeHtml(o.order_number)}</span><span class="delivery-platform-logo ${o.platform==='ifood'?'ifood':'anotaai'}">${escapeHtml(o.platform_label)}</span><span class="pd-bag-state">${label}</span></div>
+    const address=String(o.address?.text||'').trim();
+    const legacyCheck=o.checked?'':`<label class="pd-check"><input type="checkbox" ${preDepartureBusy?'disabled':''} onchange="togglePreDepartureBag(${Number(o.id)})"><span>${saving?'Salvando…':'Liberar este pedido para a saída'}</span></label>`;
+    return `<div class="pd-bag">
+      <div class="pd-bag-head"><span class="pd-bag-number">${escapeHtml(o.order_number)}</span><span class="delivery-platform-logo ${o.platform==='ifood'?'ifood':'anotaai'}">${escapeHtml(o.platform_label)}</span></div>
       ${o.customer_name?`<div class="pd-bag-meta">Cliente: ${escapeHtml(o.customer_name)}</div>`:''}
+      ${address?`<div class="pd-bag-meta">Endereço: ${escapeHtml(address)}</div>`:''}
       ${o.address_override?'<div class="delivery-address-changed">Endereço corrigido pelo admin</div>':''}
-      <label class="pd-check"><input type="checkbox" ${o.checked?'checked':''} ${o.checked||preDepartureBusy?'disabled':''} onchange="togglePreDepartureBag(${Number(o.id)})"><span>Confirmo que a comanda corresponde à sacola.</span></label>
+      ${legacyCheck}
       <button type="button" class="pd-link" ${preDepartureBusy?'disabled':''} onclick="replacePreDepartureOrder(${Number(o.id)})">Trocar este pedido</button>
     </div>`;
   }).join('');
-  // One physical confirmation per bag, followed directly by departure.
   const footer=`<div class="pd-actions"><button type="button" class="btn primary" ${pd.can_dispatch&&!preDepartureBusy?'':'disabled'} onclick="confirmPreDepartureDeparture()">🛵 CONFIRMAR SAÍDA</button>
-    ${allChecked?'':'<div class="small muted">Confira '+(total-checked)+' sacola(s) pendente(s) para liberar.</div>'}</div>`;
-  card.innerHTML=`<div class="courier-card-heading"><div><div class="courier-eyebrow">Pré-saída</div><h2>Conferir sacolas</h2><div class="small muted">Motoboy: ${escapeHtml(pd.courier?.name||me?.name||'')}</div></div><span class="badge ${allChecked?'green':'gray'}">${checked} de ${total}</span></div>
-    <p class="courier-helper">Compare cada comanda com o número da sacola e confirme uma por uma. Esta confirmação é a sua declaração de que conferiu.</p>
-    <div class="pd-progress">Sacolas conferidas: ${checked}/${total}<span class="pd-progress-bar"><span style="width:${total?Math.round(checked*100/total):0}%"></span></span></div>
+    ${allChecked?'':'<div class="small muted">Libere '+(total-checked)+' pedido(s) acima para sair.</div>'}</div>`;
+  card.innerHTML=`<div class="courier-card-heading"><div><div class="courier-eyebrow">Saída</div><h2>Confirmar saída</h2><div class="small muted">Motoboy: ${escapeHtml(pd.courier?.name||me?.name||'')}</div></div><span class="badge gray">${total} pedido(s)</span></div>
+    <p class="courier-helper">Confira os pedidos e toque em CONFIRMAR SAÍDA.</p>
     ${ack}${block}<div class="pd-bags">${bags}</div>${footer}
     <div id="preDepartureMsg"></div>
     <button type="button" class="pd-cancel" onclick="cancelPreDeparture()">Cancelar pré-saída e liberar os pedidos</button>`;
@@ -4858,7 +4874,7 @@ async function replacePreDepartureOrder(orderId){
     if(!['1','2'].includes(String(choice||'').trim()))throw err;
     return preDeparturePost(`/orders/${Number(orderId)}/replace`,{...body,platform:String(choice).trim()==='1'?'ifood':'anotaai'});
   }));
-  if(ok)message('preDepartureMsg','Pedido trocado. Confira a sacola nova.','ok');
+  if(ok)message('preDepartureMsg','Pedido trocado.','ok');
 }
 async function startPreDeparture(orders){
   const btn=$('departureSubmit');btn.disabled=true;
@@ -4874,10 +4890,10 @@ async function startPreDeparture(orders){
   }catch(err){
     if(err.code==='ORDER_PLATFORM_REQUIRED'&&Array.isArray(err.payload?.ambiguities)){
       markPlatformAmbiguities(err.payload.ambiguities);
-      message('departureMsg','Escolha a plataforma dos pedidos destacados e toque em Conferir sacolas novamente.','err');
+      message('departureMsg','Escolha a plataforma dos pedidos destacados e toque em Confirmar novamente.','err');
     }else{
       if(['PRE_DEPARTURE_OPEN','FEATURE_DISABLED'].includes(err.code))await loadCourierPreDeparture();
-      message('departureMsg',err.code==='FEATURE_DISABLED'?'A conferência de sacolas foi desligada. Toque de novo para sair direto.':err.message,'err');
+      message('departureMsg',err.code==='FEATURE_DISABLED'?'A pré-saída foi desligada pelo admin. Toque de novo para sair direto.':err.message,'err');
     }
   }finally{btn.disabled=false;updateCourierDepartureEligibility()}
 }
@@ -5449,10 +5465,10 @@ async function depart(e){
         throw new Error(d.error||'Pedido indisponível para esta saída.');
       }
       if(r.status===409&&d.code==='PRE_DEPARTURE_REQUIRED'){
-        // O admin ligou a conferência agora: recarrega o estado e o botão vira "Conferir sacolas".
+        // O admin ligou a pré-saída agora: recarrega o estado e segue pela tela de saída.
         await loadCourierPreDeparture();
         updateCourierDepartureEligibility();
-        message('departureMsg','A conferência de sacolas foi ligada. Toque em Conferir sacolas.','err');
+        message('departureMsg','O admin ligou a pré-saída. Toque em Confirmar novamente.','err');
         return;
       }
 
@@ -6934,7 +6950,7 @@ function renderPreDepartureAdmin(){
   const s=st.settings,p=s.params||{};
   renderIncidentAdmin(st);
   const flag=(key,title,desc)=>`<div class="pd-flag"><b>${title}</b><p class="small muted">${desc}</p><span class="pd-flag-state ${s[key]?'on':'off'}">${s[key]?'LIGADA':'DESLIGADA'}</span><button type="button" class="btn ${s[key]?'outline':'primary'}" data-flag="${key}" data-value="${s[key]?'false':'true'}" onclick="togglePreDepartureFlag(this.dataset.flag,this.dataset.value==='true')">${s[key]?'Desligar':'Ligar'}</button></div>`;
-  $('preDepartureFlags').innerHTML=renderPreDepartureScope(st)+flag('pre_departure','Conferência de sacolas','O motoboy confere cada sacola antes da saída definitiva.')+
+  $('preDepartureFlags').innerHTML=renderPreDepartureScope(st)+flag('pre_departure','Pré-saída e Minha Rota','O motoboy revisa os pedidos antes de sair. Não pede mais conferência de sacola.')+
     flag('address_correction','Correção de endereço','O caixa pode corrigir o endereço de um pedido sem alterar a ordem de entrega.');
   const origin=st.store_origin;
   // Keep only dispatch TTL and store reference for address validation. The
