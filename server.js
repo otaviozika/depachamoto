@@ -23,7 +23,7 @@ import { CSP_REPORT_PATH, createCspReportStore, helmetCspReportOnly, normalizeCs
 import { accountCacheTtlFromEnv, createAccountCache } from "./lib/session-account-cache.js";
 import { createRequestTiming } from "./lib/request-timing.js";
 import { createSocketSuspensionGuard, createSuspensionMiddleware, publicSuspension, readSuspension, startupLogLine } from "./lib/operation-suspension.js";
-import { claimCourierPush, courierOnRouteForOrder, courierPushMessages, paymentPushFor } from "./lib/courier-push.js";
+import { claimCourierPush, courierOnRouteForOrder, courierPushMessages } from "./lib/courier-push.js";
 import { ANNOUNCEMENT_PUSH_TTL_SECONDS, announcementPushPayload, pushTestPayload, createAnnouncement, currentAnnouncementForUser, endAnnouncement, listAnnouncements, markAnnouncementRead, normalizeAnnouncementInput, parseAnnouncementId, pushDeviceCounts, pushSubscriptionsFor, recordAnnouncementPush, sendWebPush } from "./lib/announcements.js";
 import { createAdaptiveRunner } from "./lib/adaptive-parallel.js";
 import { createAnotaAiClient, normalizeAnotaAiOrder } from "./lib/anotaai.js";
@@ -6858,7 +6858,6 @@ app.post("/api/admin/attendance/checkin", auth, adminOnly, asyncRoute(async (req
       attendance_date: shift.operational_date,
       shift_code: shift.shift_code
     });
-    notifyCourier(courierId, courierPushMessages.checkin({ shiftLabel: shift.shift_label }));
   }
 
   res.status(inserted.rowCount ? 201 : 200).json({
@@ -6960,7 +6959,6 @@ app.post("/api/admin/attendance/:courierId/checkout", auth, adminOnly, asyncRout
     shift_ended: true
   });
   emitRealtime("dashboard:changed");
-  notifyCourier(courierId, courierPushMessages.checkout({ shiftLabel: attendanceView.shift_label }));
 
   res.json({
     attendance: updated,
@@ -8149,9 +8147,9 @@ async function addRouteOrder(req, res, recovery) {
 
   emitRealtime('dispatch:changed',{courier_id:courierId,dispatch_id:result.dispatch.id,change:'ORDER_ADDED'});
   emitRealtime('payment:changed',{courier_id:courierId,change:'ORDER_ADDED'});
-  if (recovery) notifyCourier(courierId, completedAssignment
-    ? courierPushMessages.completedOrderAssigned({ orderNumber: orders[0] })
-    : courierPushMessages.orderAddedToRoute({ orderNumber: orders[0] }));
+  // Só o pedido que o motoboy ainda vai entregar toca no celular; a entrega já
+  // feita lançada na conta dele aparece só no app.
+  if (recovery && !completedAssignment) notifyCourier(courierId, courierPushMessages.orderAddedToRoute({ orderNumber: orders[0] }));
   if (ifoodLinks.length) emitRealtime('ifood:changed');
   if (anotaAiLinks.length) emitRealtime('anotaai:changed');
 
@@ -9417,7 +9415,6 @@ app.post("/api/admin/dispatches/manual", auth, adminOnly, asyncRoute(async (req,
       dispatchId: result.dispatch.id,
       uniqueKey: `manual:${result.dispatch.id}`
     });
-    notifyCourier(courierId, courierPushMessages.manualDeparture({ orderNumbers: orders }));
   }
 
   emitRealtime("dispatch:changed", { courier_id: courierId, dispatch_id: result.dispatch.id, change: "CREATED" });
@@ -11550,7 +11547,6 @@ app.put("/api/admin/payments/:date/:courierId", auth, adminOnly, asyncRoute(asyn
   else {if(existing)q=await pool.query(`UPDATE courier_payments SET tip_amount=$3,discount_amount=$4,adjustment_amount=$5,payment_method=$6,status=$7,notes=$8,delivery_count_snapshot=$9,per_delivery_snapshot=$10,base_snapshot=$11,total_snapshot=$12,pix_key_snapshot=$13,pix_type_snapshot=$14,pix_holder_name_snapshot=$15,pix_status_snapshot=$16,reviewed_at=$17,reviewed_by=$18,paid_at=$19,paid_by=$20,updated_at=NOW() WHERE id=$1 AND courier_id=$2 RETURNING *`,[existing.id,courierId,finalTip,finalDiscount,finalAdjustment,paymentMethod,status,notes,lock?calc.delivery_count:null,lock?calc.per_delivery:null,lock?calc.base_amount:null,lock?calc.total_amount:null,pix.key,pix.type,pix.holder,pix.status,reviewedAt,lock?req.session.user.id:null,paidAt,status==='PAID'?req.session.user.id:null]);else q=await pool.query(`INSERT INTO courier_payments(payment_date,courier_id,tip_amount,discount_amount,adjustment_amount,payment_method,status,notes) VALUES($1::date,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,[date,courierId,finalTip,finalDiscount,finalAdjustment,paymentMethod,status,notes]);}
   const row=await buildPaymentRow(courier,q.rows[0],date,rule,liveCount,shift,worked,liveLonge);await audit(req.session.user.id,'PAYMENT_UPDATED','courier_payment',q.rows[0].id,{payment_date:date,shift_code:shift,courier_id:courierId,courier_name:courier.name,delivery_count:row.delivery_count,longe_count:row.longe_count,total_amount:row.total_amount,status,rain:finalRain});
   emitRealtime('payment:changed',{courier_id:courierId,shift_code:shift});
-  notifyCourier(courierId,paymentPushFor({previousStatus:existing?.status||null,status,shiftLabel:row.shift_label,date,amount:row.total_amount,method:paymentMethod}));
   res.json({payment:row,message:`Pagamento de ${row.shift_label} atualizado.`,server_now:new Date().toISOString()});
 }));
 
@@ -12533,7 +12529,6 @@ app.post("/api/admin/couriers/:id/pix/verify", auth, adminOnly, asyncRoute(async
   emitRealtime("courier:changed");
   emitRealtime("payment:changed", { courier_id: courier.id });
   emitRealtime("pix:changed", { courier_id: courier.id });
-  if (courier.pix_status !== "VERIFIED") notifyCourier(courier.id, courierPushMessages.pixVerified());
 
   res.json({
     user: q.rows[0],
@@ -12590,7 +12585,6 @@ app.post("/api/admin/dispatches/:id/release", auth, adminOnly, asyncRoute(async 
     reason
   });
   if (!dispatch) return res.status(404).json({ error: "Saída ativa não encontrada." });
-  notifyCourier(dispatch.courier_id, courierPushMessages.released());
   res.json({ dispatch, server_now: new Date().toISOString() });
 }));
 
