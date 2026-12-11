@@ -3,7 +3,7 @@ import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { PGlite } from '@electric-sql/pglite';
-import { courierPushMessages, paymentPushFor } from "../lib/courier-push.js";
+import { courierPushMessages } from "../lib/courier-push.js";
 
 // Real production SQL/functions; isolated PostgreSQL, synthetic data and fake iFood.
 // Transactions are serialized because PGlite exposes one connection. This is not
@@ -35,7 +35,7 @@ class TestDate extends Date {
 }
 const fetched = [];
 const context = vm.createContext({ pool, console, crypto, Date: TestDate, process: { env: { IFOOD_MERCHANT_ID: 'shop' } },
-  io: { emit() {} }, emitRealtime:()=>{}, notifyCourier:()=>{}, courierPushMessages, paymentPushFor, auditBestEffort: async () => {},
+  io: { emit() {} }, emitRealtime:()=>{}, notifyCourier:()=>{}, courierPushMessages, auditBestEffort: async () => {},
   inspectAnotaAiOrdersForAdminAllocation:async()=>({accepted:[],blocked:[],matched:[]}),
   inspectAnotaAiOrdersForDeparture:async()=>({accepted:[],blocked:[],matched:[]}),
   normalizeIfoodLifecycleStatus: v => String(v || '').toUpperCase(),
