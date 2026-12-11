@@ -1,0 +1,12 @@
+/* DespacheFull — boas-vindas animada do motoboy.
+   A cena (céu, cidade, moto do Figma e texto) é um SVG movido quadro a quadro por courier-welcome.js. */
+.courier-welcome{position:fixed;inset:0;z-index:10050;overflow:hidden;background:#03050a;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;transition:opacity .45s ease}
+.courier-welcome .cw-scene{position:absolute;inset:0;width:100%;height:100%;display:block}
+.courier-welcome .cw-sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.courier-welcome .cw-skip{position:absolute;left:0;right:0;bottom:calc(18px + env(safe-area-inset-bottom,0px));text-align:center;font:600 12px/1 Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:rgba(230,236,245,.55);opacity:0;animation:cw-hint .6s ease 1.2s forwards}
+.courier-welcome.cw-leaving{opacity:0;pointer-events:none}
+@keyframes cw-hint{to{opacity:1}}
+@media (prefers-reduced-motion:reduce){
+  .courier-welcome{transition:none}
+  .courier-welcome .cw-skip{animation:none;opacity:1}
+}
