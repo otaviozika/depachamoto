@@ -61,3 +61,4 @@ services:
         sync: false          # true = app fechado, só a tela de suspenso; ver README, "Suspender o DespacheFull"
       # Opcionais (padrões seguros no código; ver README, "Banco de dados"):
       # DATABASE_SSL_VERIFY, DB_STATEMENT_TIMEOUT_MS, DB_IDLE_IN_TRANSACTION_TIMEOUT_MS, ACCOUNT_CACHE_TTL_MS
+      # DB_RETENTION_ENABLED=false desliga a limpeza automática diária do banco (lib/db-retention.js)
