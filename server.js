@@ -33,6 +33,7 @@ import { createDeliveryIncidentService } from "./lib/delivery-incidents.js";
 import { incidentEnabledForCourier, readIncidentPilotSettings, saveIncidentPilotSettings } from "./lib/delivery-incident-pilot.js";
 import { longeUnitAmount } from "./lib/longe-zone.js";
 import { googleSheetsConfig, googleSheetsCredentialsConfigured, paymentDaySheetTitle, syncPaymentDayToGoogleSheets, syncPaymentsToGoogleSheets, testGoogleSheetsConnection } from "./lib/google-sheets.js";
+import { dbRetentionEnabled, retentionDue, runDbRetention, saoPauloClock } from "./lib/db-retention.js";
 
 import {
   ifoodDeliveryConfirmationSchema, createIfoodDeliveryConfirmation, isIfoodDeliveryCodeVerifiedEvent,
@@ -13088,6 +13089,33 @@ setTimeout(() => {
   syncAnotaAiOnce({ reason: "automatic_startup" })
     .catch(error => console.error("Anota AI startup sync:", anotaAiSafeError(error)));
 }, 10_000);
+
+// Limpeza automática do banco: uma vez por dia, a partir das 4h30 de São Paulo.
+// Desliga com DB_RETENTION_ENABLED=false no Render. Regras em lib/db-retention.js.
+let dbRetentionRunning = false;
+async function runDbRetentionIfDue() {
+  if (dbRetentionRunning || OPERATION_SUSPENSION.suspended || !dbRetentionEnabled()) return;
+  const lastRunDay = await getSetting("db_retention_last_day", null);
+  if (!retentionDue({ lastRunDay })) return;
+  dbRetentionRunning = true;
+  const client = await pool.connect();
+  let locked = false;
+  try {
+    locked = (await client.query("SELECT pg_try_advisory_lock(hashtext('db_retention')) AS locked")).rows[0]?.locked === true;
+    if (!locked) return;
+    const result = await runDbRetention(client);
+    await setSetting("db_retention_last_day", saoPauloClock().day);
+    await setSetting("db_retention_last_result", JSON.stringify(result));
+    console.log("Limpeza automática do banco:", JSON.stringify(result));
+  } finally {
+    if (locked) await client.query("SELECT pg_advisory_unlock(hashtext('db_retention'))").catch(() => {});
+    client.release();
+    dbRetentionRunning = false;
+  }
+}
+setInterval(() => {
+  runDbRetentionIfDue().catch(error => console.error("Limpeza automática do banco:", error?.message || error));
+}, 10 * 60 * 1000).unref?.();
 
 // iFood Fase 1: polling automático somente quando IFOOD_ENABLED=true.
 // Com false, nenhuma chamada automática ao iFood é feita.
