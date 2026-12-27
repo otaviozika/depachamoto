@@ -20,6 +20,7 @@ import { normalizeAuditEntityId } from "./lib/audit-entity.js";
 import { installPasswordRecovery } from "./lib/password-recovery.js";
 import { buildDatabaseConfig, isTlsVerificationError, sessionTimeoutSql } from "./lib/db-config.js";
 import { CSP_REPORT_PATH, createCspReportStore, helmetCspReportOnly, normalizeCspReports } from "./lib/csp.js";
+import { csvCell } from "./lib/csv.js";
 import { accountCacheTtlFromEnv, createAccountCache } from "./lib/session-account-cache.js";
 import { createRequestTiming } from "./lib/request-timing.js";
 import { createSocketSuspensionGuard, createSuspensionMiddleware, publicSuspension, readSuspension, startupLogLine } from "./lib/operation-suspension.js";
@@ -6223,10 +6224,6 @@ function paymentMonthRange(month, today) {
   if (start > `${today.slice(0,7)}-01`) throw Object.assign(new Error("Selecione o mês atual ou um mês anterior."), { status:400, code:"PAYMENT_MONTH_FUTURE" });
   const end=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5,7)),0)).toISOString().slice(0,10);
   return {start,end,through:end<today?end:today};
-}
-function csvCell(v) {
-  const s = String(v ?? "");
-  return `"${s.replaceAll('"', '""')}"`;
 }
 
 function parseMoneyValue(value, fallback = 0) {
