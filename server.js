@@ -21,6 +21,7 @@ import { installPasswordRecovery } from "./lib/password-recovery.js";
 import { buildDatabaseConfig, isTlsVerificationError, sessionTimeoutSql } from "./lib/db-config.js";
 import { CSP_REPORT_PATH, createCspReportStore, helmetCspReportOnly, normalizeCspReports } from "./lib/csp.js";
 import { csvCell } from "./lib/csv.js";
+import { lockPublicTables } from "./lib/table-lockdown.js";
 import { accountCacheTtlFromEnv, createAccountCache } from "./lib/session-account-cache.js";
 import { createRequestTiming } from "./lib/request-timing.js";
 import { createSocketSuspensionGuard, createSuspensionMiddleware, publicSuspension, readSuspension, startupLogLine } from "./lib/operation-suspension.js";
@@ -13254,6 +13255,9 @@ app.use((err, req, res, next) => {
     request_id: req.requestId || null
   });
 });
+
+// Depois de todas as tabelas criadas: as novas também ficam fechadas para a API pública.
+await lockPublicTables(pool);
 
 const port = Number(process.env.PORT || 3000);
 server.listen(port, () => {

@@ -40,6 +40,8 @@ GRANT SELECT (dispatch_id, ifood_order_id, concluded_at)
   ON public.ifood_delivery_confirmations TO despachefull_benchmark_ro;
 ```
 
+Com a RLS ligada em todas as tabelas, a conta também depende da política `benchmark_ro_leitura`, criada em `db/migrations/step6_enable_rls_public_tables.sql` nas cinco tabelas acima. Sem ela, as consultas voltam vazias. Para aposentar a conta: apague as cinco políticas, rode `DROP OWNED BY despachefull_benchmark_ro` e `DROP ROLE despachefull_benchmark_ro`, e remova o segredo do GitHub.
+
 Para repetir a criação, **não** reutilizar `CREATE ROLE` quando a role já existe; primeiro conferir privilégios, responsável e identidade. **Não conceder `service_role`, `postgres`, `pg_write_all_data` nem `BYPASSRLS`.** A remoção/rotação da role depois da homologação deve ser coordenada com o responsável por banco.
 
 ## Configurar conexão segura
