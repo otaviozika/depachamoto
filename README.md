@@ -194,3 +194,4 @@ O Render utiliza `npm install` para instalar as dependências e `npm start` para
 - Use uma senha administrativa exclusiva e forte.
 - Use um `SESSION_SECRET` aleatório com pelo menos 32 caracteres.
 - Revogue imediatamente qualquer credencial que tenha sido publicada acidentalmente.
+- Exportação CSV nova deve montar as células com `csvCell` (`lib/csv.js`): texto digitado por pessoas não pode virar fórmula ao abrir no Excel. Teste: `node scripts/selftest-csv-formulas.js`.
