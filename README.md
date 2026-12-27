@@ -194,4 +194,5 @@ O Render utiliza `npm install` para instalar as dependências e `npm start` para
 - Use uma senha administrativa exclusiva e forte.
 - Use um `SESSION_SECRET` aleatório com pelo menos 32 caracteres.
 - Revogue imediatamente qualquer credencial que tenha sido publicada acidentalmente.
+- Todas as tabelas de `public` ficam com Row Level Security (RLS) ligada e sem permissão para os papéis públicos da Supabase. Tabela nova é tratada sozinha na inicialização (`lib/table-lockdown.js`). O app conecta como dono das tabelas e não é afetado; não use `FORCE ROW LEVEL SECURITY`. Teste: `node scripts/selftest-table-lockdown.js`.
 - Exportação CSV nova deve montar as células com `csvCell` (`lib/csv.js`): texto digitado por pessoas não pode virar fórmula ao abrir no Excel. Teste: `node scripts/selftest-csv-formulas.js`.
