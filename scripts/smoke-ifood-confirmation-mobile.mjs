@@ -122,9 +122,35 @@ async function ticket(engine,device,viewport){
     });
     const label=[engine.name(),device.replace(/\W+/g,"-"),viewport?viewport.width+"x"+viewport.height:""].filter(Boolean).join("_");
     let step=0;
-    async function check(id,name,buttons){
+    // Lê a foto da tela: papel amarelado, serrilha recortada, furos, botão vermelho e carimbo de fato desenhados.
+    async function look(id,name,{button,stamp}={}){
+      const shot=await page.screenshot(shots?{path:`${shots}/${label}_${++step}_${name}.png`}:{});
+      const seen=await page.evaluate(async([id,button,data])=>{
+        const img=new Image();img.src="data:image/png;base64,"+data;await img.decode();
+        const k=img.width/innerWidth,c=document.createElement("canvas");c.width=img.width;c.height=img.height;
+        const g=c.getContext("2d");g.drawImage(img,0,0);
+        const at=(x,y)=>[...g.getImageData(Math.round(x*k),Math.round(y*k),1,1).data].slice(0,3);
+        const box=document.querySelector(id+" .modal-box"),s=box.querySelector(".comanda-folha").getBoundingClientRect();
+        const dark=p=>p[0]+p[1]+p[2]<120,top=box.querySelector(".comanda-topo").getBoundingClientRect();
+        let teeth=0,last=null;
+        for(let x=s.left+4;x<s.right-4;x+=1/k){const d=dark(at(x,s.bottom-3));if(last!==null&&d!==last)teeth++;last=d}
+        const area=box.querySelector(".comanda-area-carimbo")?.getBoundingClientRect();let ink=0;
+        if(area)for(let y=area.top;y<area.bottom;y+=2)for(let x=area.left;x<area.right;x+=2){const p=at(x,y);if(p[0]>110&&p[1]<60&&p[2]<60)ink++}
+        const b=button&&[...box.querySelectorAll("button")].find(e=>e.textContent.trim()===button).getBoundingClientRect();
+        return {paper:at(s.left+s.width*.62,top.top+top.height*.5),outside:at(s.left/2,s.top+40),hole:at(s.left+4,top.bottom),teeth,ink,button:b&&at(b.left+14,b.top+b.height/2)};
+      },[id,button,shot.toString("base64")]);
+      const text=label+" "+name+" "+JSON.stringify(seen),[r,gr,bl]=seen.paper;
+      assert.ok(r>190&&gr>155&&bl>85&&r-bl>45,"papel amarelado: "+text);
+      assert.ok(seen.outside.every(v=>v<20),"fundo preto: "+text);
+      assert.ok(seen.hole.every(v=>v<40),"furo da comanda: "+text);
+      assert.ok(seen.teeth>=30,"serrilha do rodapé: "+text);
+      if(button)assert.ok(seen.button[0]>200&&seen.button[1]<60&&seen.button[2]<75,"botão vermelho: "+text);
+      if(stamp)assert.ok(seen.ink>400,"carimbo: "+text);
+      console.log("COMANDA_VISTA",text);
+    }
+    async function check(id,name,buttons,colors){
       await page.waitForTimeout(500);
-      if(shots)await page.screenshot({path:`${shots}/${label}_${++step}_${name}.png`});
+      await look(id,name,colors);
       const problems=await page.evaluate(([id,buttons])=>{
         const box=document.querySelector(id+" .modal-box"),out=[];
         for(const img of box.querySelectorAll("img"))if(!img.naturalWidth||!img.getBoundingClientRect().height)out.push("imagem "+img.src);
@@ -148,7 +174,7 @@ async function ticket(engine,device,viewport){
     await check("#deliveryConfirmModal","vazia",[...keys,"Digite o código"]);
     await key("4872");
     assert.equal(await page.locator("#deliveryConfirmCode").inputValue(),"4872");
-    await check("#deliveryConfirmModal","digitada",[...keys,"Confirmar entrega"]);
+    await check("#deliveryConfirmModal","digitada",[...keys,"Confirmar entrega"],{button:"Confirmar entrega"});
     await page.locator("#deliveryConfirmBtn").tap();
     await page.waitForFunction(()=>document.querySelector("#deliveryConfirmModal").classList.contains("recusado"));
     await check("#deliveryConfirmModal","recusada",[...keys,"Acionar caixa","Digite de novo"]);
@@ -157,10 +183,10 @@ async function ticket(engine,device,viewport){
     await page.locator("#deliveryConfirmBtn").tap();
     await page.locator("#deliveryDoneModal").waitFor({state:"visible"});
     assert.equal(await page.locator("#deliveryDoneTitle").textContent(),"Faltam 2 entregas");
-    await check("#deliveryDoneModal","entregue",["Voltar para a rota"]);
+    await check("#deliveryDoneModal","entregue",["Voltar para a rota"],{stamp:true});
     await page.getByRole("button",{name:"Voltar para a rota"}).tap();
     await page.evaluate(()=>confirmAnotaAiDelivery("412","412"));
-    await check("#anotaConfirmModal","anotaai",["Confirmar entrega","Ainda não entreguei"]);
+    await check("#anotaConfirmModal","anotaai",["Confirmar entrega","Ainda não entreguei"],{button:"Confirmar entrega"});
     assert.match(await page.locator("#anotaConfirmMain").textContent(),/R\$\s72,50/);
     await page.locator("#anotaConfirmBtn").tap();
     await page.locator("#deliveryDoneModal").waitFor({state:"visible"});
