@@ -2323,16 +2323,18 @@ body.announcement-open{overflow:hidden}
 
 <div id="deliveryConfirmModal" class="modal">
   <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="deliveryConfirmOrderLabel" tabindex="-1">
-    <div class="comanda-papel comanda-topo">
+    <div class="comanda-folha">
+    <img class="comanda-textura" src="/comanda-papel.webp" alt="">
+    <div class="comanda-topo">
       <div class="comanda-marca">
-        <span class="comanda-logo" role="img" aria-label="DespacheFull"><img class="comanda-simbolo" src="/brand-symbol-light.png" alt=""><img src="/brand-wordmark-light.png" alt=""></span>
+        <span class="comanda-logo" role="img" aria-label="DespacheFull"><img class="comanda-simbolo" src="/brand-symbol.png" alt=""><img src="/brand-wordmark.png" alt=""></span>
         <button type="button" class="comanda-fechar" aria-label="Fechar" onclick="closeDeliveryConfirmModal()"><svg aria-hidden="true" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
       </div>
       <h2 id="deliveryConfirmOrderLabel" class="comanda-numero">Pedido</h2>
       <div id="deliveryConfirmCustomer" class="comanda-cliente"></div>
       <div id="deliveryConfirmAddress" class="comanda-endereco"></div>
     </div>
-    <form id="deliveryConfirmForm" class="comanda-papel comanda-codigo">
+    <form id="deliveryConfirmForm" class="comanda-codigo">
       <label id="deliveryConfirmAsk" for="deliveryConfirmCode">Peça o código ao cliente</label>
       <div class="comanda-casas">
         <div id="deliveryConfirmDigits" aria-hidden="true"></div>
@@ -2341,7 +2343,7 @@ body.announcement-open{overflow:hidden}
     </form>
     <h3 class="comanda-espera">Aguardando o iFood</h3>
     <div id="deliveryConfirmMsg" class="comanda-aviso" aria-live="polite"></div>
-    <svg class="comanda-serra" aria-hidden="true" viewBox="0 0 350 12" preserveAspectRatio="none"><path d="M0 0H350L343 12L336 0L329 12L322 0L315 12L308 0L301 12L294 0L287 12L280 0L273 12L266 0L259 12L252 0L245 12L238 0L231 12L224 0L217 12L210 0L203 12L196 0L189 12L182 0L175 12L168 0L161 12L154 0L147 12L140 0L133 12L126 0L119 12L112 0L105 12L98 0L91 12L84 0L77 12L70 0L63 12L56 0L49 12L42 0L35 12L28 0L21 12L14 0L7 12L0 0Z"/></svg>
+    </div>
     <div class="comanda-teclado" role="group" aria-label="Teclado do código">
         <button type="button" onclick="pressDeliveryKey('1')">1</button>
         <button type="button" onclick="pressDeliveryKey('2')">2</button>
@@ -2366,22 +2368,24 @@ body.announcement-open{overflow:hidden}
 
 <div id="anotaConfirmModal" class="modal">
   <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="anotaConfirmOrderLabel" tabindex="-1">
-    <div class="comanda-papel comanda-topo">
+    <div class="comanda-folha">
+    <img class="comanda-textura" src="/comanda-papel.webp" alt="">
+    <div class="comanda-topo">
       <div class="comanda-marca">
-        <span class="comanda-logo" role="img" aria-label="DespacheFull"><img class="comanda-simbolo" src="/brand-symbol-light.png" alt=""><img src="/brand-wordmark-light.png" alt=""></span>
+        <span class="comanda-logo" role="img" aria-label="DespacheFull"><img class="comanda-simbolo" src="/brand-symbol.png" alt=""><img src="/brand-wordmark.png" alt=""></span>
         <button type="button" class="comanda-fechar" aria-label="Fechar" onclick="closeAnotaAiConfirm()"><svg aria-hidden="true" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
       </div>
       <h2 id="anotaConfirmOrderLabel" class="comanda-numero">Pedido</h2>
       <div id="anotaConfirmCustomer" class="comanda-cliente"></div>
       <div id="anotaConfirmAddress" class="comanda-endereco"></div>
     </div>
-    <div class="comanda-papel comanda-sem-codigo">
+    <div class="comanda-sem-codigo">
       <div id="anotaConfirmAsk" class="comanda-rotulo"></div>
       <div id="anotaConfirmMain" class="comanda-valor"></div>
       <div id="anotaConfirmHint"></div>
       <div id="anotaConfirmMsg" class="comanda-aviso" aria-live="polite"></div>
     </div>
-    <svg class="comanda-serra" aria-hidden="true" viewBox="0 0 350 12" preserveAspectRatio="none"><path d="M0 0H350L343 12L336 0L329 12L322 0L315 12L308 0L301 12L294 0L287 12L280 0L273 12L266 0L259 12L252 0L245 12L238 0L231 12L224 0L217 12L210 0L203 12L196 0L189 12L182 0L175 12L168 0L161 12L154 0L147 12L140 0L133 12L126 0L119 12L112 0L105 12L98 0L91 12L84 0L77 12L70 0L63 12L56 0L49 12L42 0L35 12L28 0L21 12L14 0L7 12L0 0Z"/></svg>
+    </div>
     <div class="comanda-acoes comanda-acoes-pilha">
       <button id="anotaConfirmBtn" type="button" class="comanda-botao principal" onclick="sendAnotaAiConfirmation()">Confirmar entrega</button>
       <button type="button" class="comanda-botao contorno" onclick="closeAnotaAiConfirm()">Ainda não entreguei</button>
@@ -2391,17 +2395,19 @@ body.announcement-open{overflow:hidden}
 
 <div id="deliveryDoneModal" class="modal">
   <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="deliveryDoneTitle" tabindex="-1">
-    <div class="comanda-papel comanda-topo">
+    <div class="comanda-folha">
+    <img class="comanda-textura" src="/comanda-papel.webp" alt="">
+    <div class="comanda-topo">
       <div class="comanda-marca">
-        <span class="comanda-logo" role="img" aria-label="DespacheFull"><img class="comanda-simbolo" src="/brand-symbol-light.png" alt=""><img src="/brand-wordmark-light.png" alt=""></span>
+        <span class="comanda-logo" role="img" aria-label="DespacheFull"><img class="comanda-simbolo" src="/brand-symbol.png" alt=""><img src="/brand-wordmark.png" alt=""></span>
         <button type="button" class="comanda-fechar" aria-label="Fechar" onclick="closeDeliveryDone()"><svg aria-hidden="true" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
       </div>
       <h2 id="deliveryDoneOrderLabel" class="comanda-numero">Pedido</h2>
       <div id="deliveryDoneCustomer" class="comanda-cliente"></div>
       <div id="deliveryDoneAddress" class="comanda-endereco"></div>
     </div>
-    <div class="comanda-papel comanda-area-carimbo"><div class="comanda-carimbo"><div><b>ENTREGUE</b><span id="deliveryDoneTime"></span></div></div></div>
-    <svg class="comanda-serra" aria-hidden="true" viewBox="0 0 350 12" preserveAspectRatio="none"><path d="M0 0H350L343 12L336 0L329 12L322 0L315 12L308 0L301 12L294 0L287 12L280 0L273 12L266 0L259 12L252 0L245 12L238 0L231 12L224 0L217 12L210 0L203 12L196 0L189 12L182 0L175 12L168 0L161 12L154 0L147 12L140 0L133 12L126 0L119 12L112 0L105 12L98 0L91 12L84 0L77 12L70 0L63 12L56 0L49 12L42 0L35 12L28 0L21 12L14 0L7 12L0 0Z"/></svg>
+    <div class="comanda-area-carimbo"><div class="comanda-carimbo"><div><b>ENTREGUE</b><span id="deliveryDoneTime"></span></div></div></div>
+    </div>
     <div class="comanda-depois">
       <h3 id="deliveryDoneTitle" aria-live="polite">Entrega confirmada</h3>
       <p id="deliveryDoneText"></p>

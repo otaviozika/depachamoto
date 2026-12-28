@@ -183,7 +183,8 @@ test("comanda leva a logo e não abre o teclado do celular por cima das teclas",
   for(const id of ["deliveryConfirmModal","anotaConfirmModal","deliveryDoneModal"]){
     const block=html.slice(html.indexOf(`<div id="${id}"`)).slice(0,1200);
     assert.match(block,/aria-label="DespacheFull"/);
-    assert.match(block,/brand-symbol-light\.png[^>]*><img src="\/brand-wordmark-light\.png/);
+    assert.match(block,/brand-symbol\.png[^>]*><img src="\/brand-wordmark\.png/);
+    assert.match(block,/comanda-papel\.webp/);
   }
   assert.match(html,/id="deliveryConfirmCode"[^>]*inputmode="none"/);
   assert.match(css,/@media\(prefers-reduced-motion:no-preference\)\{\s*#deliveryConfirmModal\.recusado/);
