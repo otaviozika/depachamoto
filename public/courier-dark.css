@@ -343,8 +343,8 @@ body:has(#courierApp:not(.hidden)){background:#0c141e;color:#f5f7fb}
 #courierApp .route-stop.done .route-stop-tag{background:#173b2c;color:#9be7c0}
 
 /* Comanda da entrega: código do cliente e carimbo de entregue, em tela cheia. */
-#deliveryConfirmModal,#deliveryDoneModal{--papel:#f4f5f2;--tinta:#10161d;--fundo:#0c141e;padding:0;align-items:start;justify-items:center;overflow:hidden;background:var(--fundo);overscroll-behavior:contain}
-#deliveryConfirmModal .modal-box,#deliveryDoneModal .modal-box{box-sizing:border-box;display:flex;flex-direction:column;width:min(430px,100%);height:100vh;height:100dvh;max-height:900px;padding:calc(20px + env(safe-area-inset-top)) 20px calc(16px + env(safe-area-inset-bottom));border-radius:0;background:var(--fundo);color:#f5f7fb;overflow-x:hidden;overflow-y:auto;outline:0;font-variant-numeric:tabular-nums;touch-action:manipulation}
+#deliveryConfirmModal,#anotaConfirmModal,#deliveryDoneModal{--papel:#f4f5f2;--tinta:#10161d;--fundo:#0c141e;padding:0;align-items:start;justify-items:center;overflow:hidden;background:var(--fundo);overscroll-behavior:contain}
+#deliveryConfirmModal .modal-box,#anotaConfirmModal .modal-box,#deliveryDoneModal .modal-box{box-sizing:border-box;display:flex;flex-direction:column;width:min(430px,100%);height:100vh;height:100dvh;max-height:900px;padding:calc(20px + env(safe-area-inset-top)) 20px calc(16px + env(safe-area-inset-bottom));border-radius:0;background:var(--fundo);color:#f5f7fb;overflow-x:hidden;overflow-y:auto;outline:0;font-variant-numeric:tabular-nums;touch-action:manipulation}
 .comanda-papel{flex:none;padding:0 24px;background:var(--papel);color:var(--tinta)}
 .comanda-topo{position:relative;padding-top:10px;padding-bottom:14px;border-radius:16px 16px 0 0}
 .comanda-topo::before,.comanda-topo::after{content:"";position:absolute;bottom:-10px;z-index:1;width:20px;height:20px;border-radius:50%;background:var(--fundo)}
@@ -358,7 +358,7 @@ body:has(#courierApp:not(.hidden)){background:#0c141e;color:#f5f7fb}
 .comanda-cliente{font-size:20px;line-height:28px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .comanda-endereco{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:16px;line-height:24px;font-weight:500;color:#3f4a56}
 .comanda-cliente:empty,.comanda-endereco:empty{display:none}
-.comanda-codigo,.comanda-area-carimbo{border-top:2px dashed #aab2ba}
+.comanda-codigo,.comanda-sem-codigo,.comanda-area-carimbo{border-top:2px dashed #aab2ba}
 .comanda-codigo{padding-top:14px}
 .comanda-codigo label{display:block;color:var(--tinta);font-size:16px;line-height:24px;font-weight:800}
 .comanda-casas{position:relative;margin-top:6px;border-radius:6px}
@@ -407,6 +407,16 @@ body:has(#courierApp:not(.hidden)){background:#0c141e;color:#f5f7fb}
 #deliveryConfirmModal.consulta .principal:disabled{opacity:.6}
 #deliveryConfirmModal.consulta .contorno{display:block;flex:1 1 0}
 #deliveryConfirmModal.consulta .contorno.hidden{display:none}
+/* Anota AI: não tem código, então a parte de baixo mostra o que cobrar ou o lembrete. */
+.comanda-sem-codigo{padding-top:14px;padding-bottom:14px;color:#3f4a56;font-size:16px;line-height:24px;font-weight:500}
+.comanda-rotulo{color:var(--tinta);font-weight:800}
+.comanda-valor{margin:4px 0;color:var(--tinta);font-size:52px;line-height:60px;font-weight:900;letter-spacing:-.04em;white-space:nowrap}
+.comanda-sem-codigo .comanda-aviso{min-height:0;padding:0}
+.comanda-sem-codigo .comanda-aviso:empty::before{content:none}
+.comanda-sem-codigo .comanda-aviso .msg{margin-top:8px}
+.comanda-acoes.comanda-acoes-pilha{margin-top:auto;padding-top:16px}
+.comanda-acoes-pilha .comanda-botao{flex:1 0 100%}
+.comanda-acoes-pilha .principal{background:#2fd06b;color:#04240f}
 .comanda-area-carimbo{display:grid;place-items:center;height:160px}
 .comanda-carimbo{padding:3px;border:5px solid #15713a;border-radius:10px;color:#15713a;transform:rotate(-6deg)}
 .comanda-carimbo div{padding:8px 20px 10px;border:2px solid #15713a;border-radius:5px;text-align:center}
@@ -427,10 +437,10 @@ body:has(#courierApp:not(.hidden)){background:#0c141e;color:#f5f7fb}
 .comanda-lista strong{font-size:20px;line-height:26px;font-weight:800}
 .comanda-lista small{color:#c3cfdd;font-size:16px;line-height:22px;font-weight:500}
 .comanda-lista svg{flex:none;color:#c3cfdd}
-#deliveryConfirmModal button:focus-visible,#deliveryDoneModal button:focus-visible{outline:3px solid #f0b545;outline-offset:2px}
+#deliveryConfirmModal button:focus-visible,#anotaConfirmModal button:focus-visible,#deliveryDoneModal button:focus-visible{outline:3px solid #f0b545;outline-offset:2px}
 #courierDeliveriesList .delivery-item{scroll-margin-top:84px}
 @media(max-height:760px){
-  #deliveryConfirmModal .modal-box,#deliveryDoneModal .modal-box{padding:calc(10px + env(safe-area-inset-top)) 16px calc(14px + env(safe-area-inset-bottom))}
+  #deliveryConfirmModal .modal-box,#anotaConfirmModal .modal-box,#deliveryDoneModal .modal-box{padding:calc(10px + env(safe-area-inset-top)) 16px calc(14px + env(safe-area-inset-bottom))}
   .comanda-topo{padding-top:4px;padding-bottom:10px}
   .comanda-logo i{width:47px;height:32px;background-size:73.1px auto;background-position:-9.7px -1px}
   .comanda-logo img{width:141px}
@@ -445,6 +455,7 @@ body:has(#courierApp:not(.hidden)){background:#0c141e;color:#f5f7fb}
   .comanda-teclado,.comanda-acoes{margin-top:10px}
   .comanda-botao{min-height:56px}
   .comanda-area-carimbo{height:122px}
+  .comanda-valor{font-size:40px;line-height:46px}
   .comanda-carimbo b{font-size:32px;line-height:34px}
   .comanda-carimbo span{font-size:16px;line-height:20px}
   .comanda-depois{padding:16px 0 12px}

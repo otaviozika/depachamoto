@@ -21,7 +21,8 @@ function element(){
   };
 }
 
-const order=(id,extra={})=>({order_id:id,display_id:id,customer_name:"Pedro Souza",state:"WAITING_CODE",platform:"ifood",
+const SAIDA="2026-12-18T22:55:06.000Z";
+const order=(id,extra={})=>({order_id:id,display_id:id,departed_at:SAIDA,customer_name:"Pedro Souza",state:"WAITING_CODE",platform:"ifood",
   address_parts:{street:"Rua dos Ipês",number:"87",neighborhood:"Vila Nova"},...extra});
 
 function harness({current=[order("3134"),order("3135"),order("3137")],target={}}={}){
@@ -29,9 +30,9 @@ function harness({current=[order("3134"),order("3135"),order("3137")],target={}}
   const context=vm.createContext({
     $:id=>fields[id]??=element(),document:{createElement:element},Event:class{},navigator:{},
     message:(id,text)=>messages.push(text),
-    courierDeliveriesNow:{current,pending:[]},
+    courierDeliveriesNow:{current,pending:[],completed:[]},
     deliveryConfirmationTarget:{orderId:"3134",displayId:"3134",...target},
-    activeIfoodConfirmationRequests:new Set(),uncertainIfoodConfirmations:new Set(),confirmedIfoodDeliveries:new Set()
+    activeIfoodConfirmationRequests:new Set(),uncertainIfoodConfirmations:new Set(),confirmedIfoodDeliveries:new Set(),confirmedAnotaAiDeliveries:new Set()
   });
   vm.runInContext(escapeHtml+"\n"+html.slice(begin,end),context);
   context.$("deliveryConfirmCode").oninput=()=>context.onDeliveryCodeInput();
@@ -102,11 +103,15 @@ test("carimbo mostra só o que falta, sem impor ordem e sem executar texto do cl
   assert.equal(h.fields.deliveryDoneAddress.textContent,"Rua dos Ipês, 87 · Vila Nova");
 });
 
-test("última entrega continua contada depois que a saída se encerra",()=>{
-  const h=harness({current:["3134","3135","3137"].map(id=>order(id,{state:id==="3134"?"WAITING_CODE":"CONCLUDED"}))});
+test("última entrega conta a saída inteira, mesmo depois que ela vai para as concluídas",()=>{
+  const h=harness({current:[order("3134")]});
+  const finished=["3135","3137"].map(id=>order(id,{state:"CONCLUDED",platform:"anotaai"}));
+  h.context.courierDeliveriesNow.completed=[...finished,order("3001",{state:"CONCLUDED",departed_at:"2026-12-18T20:00:00.000Z"})];
   h.context.confirmedIfoodDeliveries.add("3134");
   h.context.showDeliveryDone({orderId:"3134",displayId:"3134"});
+  assert.equal(h.fields.deliveryDoneText.textContent,"As 3 entregas da saída estão confirmadas.");
   h.context.courierDeliveriesNow.current=[];
+  h.context.courierDeliveriesNow.completed.push(order("3134",{state:"CONCLUDED"}));
   h.context.renderDeliveryDone();
   assert.equal(h.fields.deliveryDoneTitle.textContent,"Era a última");
   assert.equal(h.fields.deliveryDoneText.textContent,"As 3 entregas da saída estão confirmadas.");
@@ -127,8 +132,55 @@ test("caixa avisado não recebe o carimbo de entregue",()=>{
   assert.match(css,/#deliveryDoneModal\.avisado \.comanda-area-carimbo\{display:none\}/);
 });
 
+function anotaHarness({payment=null,api}={}){
+  const h=harness({current:[order("412",{platform:"anotaai",state:"WAITING_CONFIRMATION",payment}),order("3134")]});
+  const calls=[];let refreshes=0;
+  Object.assign(h.context,{api:async(url,options)=>{calls.push({url,options});return api?api():{ok:true,message:"Entrega Anota AI confirmada."}},
+    queueCourierResourceRefresh:()=>{refreshes++},setTimeout(){},clearTimeout(){},courierDeliveryFeedbackTimer:null,
+    moneyBRL:value=>"R$ "+Number(value).toFixed(2).replace(".",",")});
+  const from=html.indexOf("async function confirmAnotaAiDelivery("),to=html.indexOf("// Comanda da entrega: só aparência.",from);
+  assert.ok(from!==-1&&to>from);
+  vm.runInContext("const anotaAiConfirmationsInFlight=new Set();let anotaAiConfirmationTarget=null;\n"+html.slice(from,to),h.context);
+  return {...h,calls,refreshes:()=>refreshes};
+}
+
+test("Anota AI abre a comanda sem código e só confirma no segundo toque",async()=>{
+  const h=anotaHarness();
+  await h.context.confirmAnotaAiDelivery("412","412");
+  assert.equal(h.calls.length,0);
+  assert.equal(h.fields.anotaConfirmModal.style.display,"grid");
+  assert.equal(h.fields.anotaConfirmMain.textContent,"Sem código");
+  await Promise.all([h.context.sendAnotaAiConfirmation(),h.context.sendAnotaAiConfirmation()]);
+  assert.deepEqual(h.calls.map(x=>x.url),["/api/courier/anotaai/orders/412/confirm-delivery"]);
+  assert.equal(h.fields.anotaConfirmModal.style.display,"none");
+  assert.equal(h.fields.deliveryDoneModal.style.display,"grid");
+  assert.equal(h.fields.deliveryDoneTitle.textContent,"Falta 1 entrega");
+  assert.equal(h.refreshes(),1);
+});
+
+test("Anota AI mostra o valor somente quando há cobrança na entrega",async()=>{
+  const h=anotaHarness({payment:{collect_on_delivery:true,amount:72.5,method:"Dinheiro"}});
+  await h.context.confirmAnotaAiDelivery("412","412");
+  assert.equal(h.fields.anotaConfirmAsk.textContent,"Cobrar na entrega");
+  assert.equal(h.fields.anotaConfirmMain.textContent,"R$ 72,50");
+  assert.equal(h.fields.anotaConfirmHint.textContent,"Dinheiro");
+  const paid=anotaHarness({payment:{collect_on_delivery:false,amount:0,method:"Pix"}});
+  await paid.context.confirmAnotaAiDelivery("412","412");
+  assert.equal(paid.fields.anotaConfirmMain.textContent,"Sem código");
+});
+
+test("falha no Anota AI mantém a comanda aberta para tentar de novo",async()=>{
+  const h=anotaHarness({api:()=>{throw Error("Sem conexão com o servidor.")}});
+  await h.context.confirmAnotaAiDelivery("412","412");
+  await h.context.sendAnotaAiConfirmation();
+  assert.equal(h.fields.anotaConfirmModal.style.display,"grid");
+  assert.equal(h.fields.anotaConfirmBtn.disabled,false);
+  assert.equal(h.messages.at(-1),"Sem conexão com o servidor.");
+  assert.notEqual(h.fields.deliveryDoneModal?.style.display,"grid");
+});
+
 test("comanda leva a logo e não abre o teclado do celular por cima das teclas",()=>{
-  for(const id of ["deliveryConfirmModal","deliveryDoneModal"]){
+  for(const id of ["deliveryConfirmModal","anotaConfirmModal","deliveryDoneModal"]){
     const block=html.slice(html.indexOf(`<div id="${id}"`)).slice(0,1200);
     assert.match(block,/aria-label="DespacheFull"/);
     assert.match(block,/brand-wordmark\.png/);

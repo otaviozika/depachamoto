@@ -2364,6 +2364,31 @@ body.announcement-open{overflow:hidden}
   </div>
 </div>
 
+<div id="anotaConfirmModal" class="modal">
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="anotaConfirmOrderLabel" tabindex="-1">
+    <div class="comanda-papel comanda-topo">
+      <div class="comanda-marca">
+        <span class="comanda-logo" role="img" aria-label="DespacheFull"><i aria-hidden="true"></i><img src="/brand-wordmark.png" alt=""></span>
+        <button type="button" class="comanda-fechar" aria-label="Fechar" onclick="closeAnotaAiConfirm()"><svg aria-hidden="true" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+      </div>
+      <h2 id="anotaConfirmOrderLabel" class="comanda-numero">Pedido</h2>
+      <div id="anotaConfirmCustomer" class="comanda-cliente"></div>
+      <div id="anotaConfirmAddress" class="comanda-endereco"></div>
+    </div>
+    <div class="comanda-papel comanda-sem-codigo">
+      <div id="anotaConfirmAsk" class="comanda-rotulo"></div>
+      <div id="anotaConfirmMain" class="comanda-valor"></div>
+      <div id="anotaConfirmHint"></div>
+      <div id="anotaConfirmMsg" class="comanda-aviso" aria-live="polite"></div>
+    </div>
+    <svg class="comanda-serra" aria-hidden="true" viewBox="0 0 350 12" preserveAspectRatio="none"><path d="M0 0H350L343 12L336 0L329 12L322 0L315 12L308 0L301 12L294 0L287 12L280 0L273 12L266 0L259 12L252 0L245 12L238 0L231 12L224 0L217 12L210 0L203 12L196 0L189 12L182 0L175 12L168 0L161 12L154 0L147 12L140 0L133 12L126 0L119 12L112 0L105 12L98 0L91 12L84 0L77 12L70 0L63 12L56 0L49 12L42 0L35 12L28 0L21 12L14 0L7 12L0 0Z"/></svg>
+    <div class="comanda-acoes comanda-acoes-pilha">
+      <button id="anotaConfirmBtn" type="button" class="comanda-botao principal" onclick="sendAnotaAiConfirmation()">Confirmar entrega</button>
+      <button type="button" class="comanda-botao contorno" onclick="closeAnotaAiConfirm()">Ainda não entreguei</button>
+    </div>
+  </div>
+</div>
+
 <div id="deliveryDoneModal" class="modal">
   <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="deliveryDoneTitle" tabindex="-1">
     <div class="comanda-papel comanda-topo">
@@ -4424,7 +4449,7 @@ const uncertainIfoodConfirmations=new Set();
 const confirmedIfoodDeliveries=new Set();
 let courierDeliveryFeedbackTimer;
 // Últimas entregas carregadas, para a comanda mostrar cliente, endereço e o que falta.
-let courierDeliveriesNow={current:[],pending:[]};
+let courierDeliveriesNow={current:[],pending:[],completed:[]};
 
 function courierDeliveryBadge(x){
   const s=String(x?.state||'').toUpperCase();
@@ -4705,7 +4730,7 @@ async function loadCourierDeliveries(){
     const current=[...(ifood.current||[]).map(x=>({...x,platform:'ifood'})),...(anotaai.current||[])].sort(byDeparture);
     const pending=[...(ifood.pending||[]).map(x=>({...x,platform:'ifood'})),...(anotaai.pending||[])].sort(byDeparture);
     const completed=[...(ifood.completed||[]).map(x=>({...x,platform:'ifood'})),...(anotaai.completed||[])].sort(byDeparture);
-    courierDeliveriesNow={current,pending};
+    courierDeliveriesNow={current,pending,completed};
     if(typeof renderDeliveryDone==='function')renderDeliveryDone();
     const hasAny=current.length||pending.length||completed.length;
     const routeBadge=$('courierRouteBadge');
@@ -5018,21 +5043,51 @@ async function ackCourierRoute(dispatchId,version){
 }
 
 const anotaAiConfirmationsInFlight=new Set();
+const confirmedAnotaAiDeliveries=new Set();
+let anotaAiConfirmationTarget=null;
 async function confirmAnotaAiDelivery(orderId,displayId){
-  if(anotaAiConfirmationsInFlight.has(orderId))return;
-  const label=String(displayId||'').replace(/^#/,'');
-  if(!window.confirm(`Confirmar que o pedido #${label} do Anota AI foi entregue ao cliente?`))return;
+  orderId=String(orderId||'');
+  if(anotaAiConfirmationsInFlight.has(orderId)||confirmedAnotaAiDeliveries.has(orderId))return;
+  closeDeliveryDone();
+  anotaAiConfirmationTarget={orderId,displayId:String(displayId||'')};
+  fillDeliveryTicket('anotaConfirm',orderId,displayId);
+  const payment=findCourierDelivery(orderId)?.payment;
+  const collect=payment?.collect_on_delivery===true&&Number(payment.amount)>0;
+  $('anotaConfirmAsk').textContent=collect?'Cobrar na entrega':'Pedido do Anota AI';
+  $('anotaConfirmMain').textContent=collect?moneyBRL(payment.amount):'Sem código';
+  $('anotaConfirmHint').textContent=collect?payment.method||'Consultar pedido':'Confirme só depois de entregar.';
+  message('anotaConfirmMsg','','');
+  setAnotaAiConfirmBusy(false);
+  $('anotaConfirmModal').style.display='grid';
+  $('anotaConfirmModal').querySelector('.modal-box').focus({preventScroll:true});
+}
+function closeAnotaAiConfirm(){anotaAiConfirmationTarget=null;$('anotaConfirmModal').style.display='none'}
+function setAnotaAiConfirmBusy(busy){
+  $('anotaConfirmBtn').disabled=busy;
+  $('anotaConfirmBtn').textContent=busy?'Confirmando…':'Confirmar entrega';
+}
+async function sendAnotaAiConfirmation(){
+  const target=anotaAiConfirmationTarget;
+  if(!target||anotaAiConfirmationsInFlight.has(target.orderId))return;
+  const {orderId}=target;
+  const isCurrent=()=>anotaAiConfirmationTarget===target;
   anotaAiConfirmationsInFlight.add(orderId);
+  message('anotaConfirmMsg','','');
+  setAnotaAiConfirmBusy(true);
   try{
     const d=await api(`/api/courier/anotaai/orders/${encodeURIComponent(orderId)}/confirm-delivery`,{
       method:'POST',
       body:JSON.stringify({})
     });
+    confirmedAnotaAiDeliveries.add(orderId);
     message('courierDeliveryFeedback',d.message||'Entrega Anota AI confirmada.','ok');
     clearTimeout(courierDeliveryFeedbackTimer);
     courierDeliveryFeedbackTimer=setTimeout(()=>message('courierDeliveryFeedback','',''),5000);
+    if(isCurrent()){closeAnotaAiConfirm();showDeliveryDone(target)}
   }catch(err){
-    message('courierDeliveryFeedback',err.message||'Não foi possível confirmar a entrega Anota AI.','err');
+    const text=err.message||'Não foi possível confirmar a entrega Anota AI.';
+    if(isCurrent()){message('anotaConfirmMsg',text,'err');setAnotaAiConfirmBusy(false)}
+    else message('courierDeliveryFeedback',text,'err');
   }finally{
     anotaAiConfirmationsInFlight.delete(orderId);
     queueCourierResourceRefresh({dashboard:true,deliveries:true});
@@ -5042,7 +5097,7 @@ async function confirmAnotaAiDelivery(orderId,displayId){
 // Comanda da entrega: só aparência. O envio e as consultas ao iFood ficam nas funções seguintes.
 const DELIVERY_FINISHED_STATES=['CONCLUDED','VERIFIED','CANCELLED'];
 function findCourierDelivery(orderId){
-  return [...courierDeliveriesNow.current,...courierDeliveriesNow.pending].find(x=>String(x.order_id)===String(orderId))||null;
+  return Object.values(courierDeliveriesNow).flat().find(x=>String(x.order_id)===String(orderId))||null;
 }
 function deliveryNumberLabel(displayId){return '#'+String(displayId||'').replace(/^#/,'')}
 function deliveryStreetLabel(x){
@@ -5108,7 +5163,7 @@ function onDeliveryCodeInput(){
 
 let deliveryDone=null;
 function showDeliveryDone(target,notice=''){
-  deliveryDone={orderId:target.orderId,notice};
+  deliveryDone={orderId:target.orderId,notice,departedAt:findCourierDelivery(target.orderId)?.departed_at||null};
   fillDeliveryTicket('deliveryDone',target.orderId,target.displayId);
   $('deliveryDoneTime').textContent=new Date().toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',weekday:'long',hour:'2-digit',minute:'2-digit'}).replace('-feira','');
   const modal=$('deliveryDoneModal');
@@ -5121,10 +5176,9 @@ function showDeliveryDone(target,notice=''){
 function closeDeliveryDone(){deliveryDone=null;$('deliveryDoneModal').style.display='none'}
 function renderDeliveryDone(){
   if(!deliveryDone)return;
-  // Na última entrega a saída se encerra e a lista volta vazia: vale a que estava na tela.
-  if(courierDeliveriesNow.current.length)deliveryDone.orders=courierDeliveriesNow.current;
-  const all=deliveryDone.orders||[];
-  const left=courierDeliveriesNow.current.filter(x=>String(x.order_id)!==deliveryDone.orderId&&!confirmedIfoodDeliveries.has(String(x.order_id))&&
+  // As entregas da mesma saída, inclusive as que já foram para as concluídas.
+  const all=deliveryDone.departedAt?Object.values(courierDeliveriesNow).flat().filter(x=>x.departed_at===deliveryDone.departedAt):[];
+  const left=courierDeliveriesNow.current.filter(x=>String(x.order_id)!==deliveryDone.orderId&&!confirmedIfoodDeliveries.has(String(x.order_id))&&!confirmedAnotaAiDeliveries.has(String(x.order_id))&&
     !DELIVERY_FINISHED_STATES.includes(String(x.state||'').toUpperCase()));
   const cancelled=all.some(x=>String(x.state||'').toUpperCase()==='CANCELLED');
   const pick='Toque na que você vai fazer agora.';
