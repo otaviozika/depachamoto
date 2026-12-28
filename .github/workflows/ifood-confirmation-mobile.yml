@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - public/index.html
+      - public/courier-dark.css
       - scripts/smoke-ifood-confirmation-mobile.mjs
       - .github/workflows/ifood-confirmation-mobile.yml
   workflow_dispatch:
@@ -32,4 +33,13 @@ jobs:
           npm ci
           npm install --no-save --no-package-lock playwright@1.56.1
       - name: Test synthetic confirmations on Android Chromium and iPhone WebKit
-        run: node scripts/smoke-ifood-confirmation-mobile.mjs
+        env:
+          SMOKE_SHOTS: telas
+        run: mkdir -p telas && node scripts/smoke-ifood-confirmation-mobile.mjs
+      - name: Keep the synthetic screens for review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: telas-comanda
+          path: telas
+          retention-days: 7
