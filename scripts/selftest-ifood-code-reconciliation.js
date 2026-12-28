@@ -149,7 +149,7 @@ test("unavailable status keeps the next action read-only until retry is allowed"
   retryAllowed=true;
   await h.submit();
   assert.equal(h.results.posts,1);
-  assert.equal(h.fields.deliveryConfirmBtn.textContent,"✅ Confirmar entrega");
+  assert.equal(h.fields.deliveryConfirmBtn.textContent,"Confirmar entrega");
 });
 
 test("explicit invalid code is shown and can be edited",async()=>{

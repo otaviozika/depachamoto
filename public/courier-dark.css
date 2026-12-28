@@ -341,3 +341,121 @@ body:has(#courierApp:not(.hidden)){background:#0c141e;color:#f5f7fb}
 #courierApp .route-stop.next{background:#1c2d40;color:#f6f8fc;border-color:#dba037}
 #courierApp .route-stop.next .route-stop-tag{background:#e6a52d;color:#111827}
 #courierApp .route-stop.done .route-stop-tag{background:#173b2c;color:#9be7c0}
+
+/* Comanda da entrega: código do cliente e carimbo de entregue, em tela cheia. */
+#deliveryConfirmModal,#deliveryDoneModal{--papel:#f4f5f2;--tinta:#10161d;--fundo:#0c141e;padding:0;align-items:start;justify-items:center;overflow:hidden;background:var(--fundo);overscroll-behavior:contain}
+#deliveryConfirmModal .modal-box,#deliveryDoneModal .modal-box{box-sizing:border-box;display:flex;flex-direction:column;width:min(430px,100%);height:100vh;height:100dvh;max-height:900px;padding:calc(20px + env(safe-area-inset-top)) 20px calc(16px + env(safe-area-inset-bottom));border-radius:0;background:var(--fundo);color:#f5f7fb;overflow-x:hidden;overflow-y:auto;outline:0;font-variant-numeric:tabular-nums;touch-action:manipulation}
+.comanda-papel{flex:none;padding:0 24px;background:var(--papel);color:var(--tinta)}
+.comanda-topo{position:relative;padding-top:10px;padding-bottom:14px;border-radius:16px 16px 0 0}
+.comanda-topo::before,.comanda-topo::after{content:"";position:absolute;bottom:-10px;z-index:1;width:20px;height:20px;border-radius:50%;background:var(--fundo)}
+.comanda-topo::before{left:-10px}.comanda-topo::after{right:-10px}
+.comanda-marca{display:flex;align-items:center;justify-content:space-between}
+.comanda-logo{display:flex;align-items:center;gap:10px;min-width:0}
+.comanda-logo i{flex:none;width:65px;height:44px;background:url("/brand-logo.png") -13.4px -1.4px/100.5px auto no-repeat}
+.comanda-logo img{display:block;width:170px;height:auto;min-width:0;margin-top:4px}
+.comanda-fechar{flex:none;display:grid;place-items:center;width:48px;height:48px;margin-right:-12px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--tinta);cursor:pointer}
+.comanda-numero{margin:6px 0 0;font-size:56px;line-height:58px;font-weight:900;letter-spacing:-.045em;overflow-wrap:anywhere}
+.comanda-cliente{font-size:20px;line-height:28px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.comanda-endereco{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:16px;line-height:24px;font-weight:500;color:#3f4a56}
+.comanda-cliente:empty,.comanda-endereco:empty{display:none}
+.comanda-codigo,.comanda-area-carimbo{border-top:2px dashed #aab2ba}
+.comanda-codigo{padding-top:14px}
+.comanda-codigo label{display:block;color:var(--tinta);font-size:16px;line-height:24px;font-weight:800}
+.comanda-casas{position:relative;margin-top:6px;border-radius:6px}
+#deliveryConfirmDigits{display:flex;gap:8px}
+#deliveryConfirmDigits span{flex:1 1 0;box-sizing:border-box;height:68px;border-bottom:4px solid #aab2ba;color:var(--tinta);font-size:52px;line-height:62px;font-weight:900;text-align:center}
+#deliveryConfirmDigits span.cheia{border-color:var(--tinta)}
+#deliveryConfirmDigits span.vez{border-bottom-width:6px;border-color:var(--tinta)}
+#deliveryConfirmDigits:is([data-total="5"],[data-total="6"]) span{font-size:40px}
+#deliveryConfirmDigits:is([data-total="7"],[data-total="8"]) span{font-size:32px}
+/* O campo de verdade fica por cima das casas, transparente: colar e teclado físico continuam valendo. */
+#deliveryConfirmModal #deliveryConfirmCode{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;background:transparent;color:transparent;caret-color:transparent;font-size:16px;opacity:0;cursor:pointer}
+@media(pointer:fine){.comanda-casas:focus-within{outline:2px solid #1d5fd1;outline-offset:4px}}
+.comanda-aviso{flex:none;box-sizing:border-box;min-height:66px;padding:6px 24px 12px;background:var(--papel);color:#3f4a56;font-size:16px;line-height:24px;font-weight:500}
+.comanda-aviso:empty::before{content:"De 4 a 8 números"}
+.comanda-aviso .msg{margin:0;padding:0;border-radius:0;background:none;color:inherit;font-size:inherit}
+.comanda-aviso .msg.err{background:none;color:#b3161f;font-weight:700}
+.comanda-serra{flex:none;display:block;width:100%;height:12px;margin-top:-1px;fill:var(--papel)}
+.comanda-espera{display:none}
+.comanda-teclado{flex:1 0 200px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(4,minmax(44px,1fr));gap:8px;max-height:380px;margin-top:16px}
+.comanda-teclado button,.comanda-botao{-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;cursor:pointer}
+.comanda-teclado button{display:grid;place-items:center;padding:0;border:0;border-radius:18px;background:#1a2838;color:#f5f7fb;font-size:32px;font-weight:700}
+.comanda-teclado button.comanda-tecla-apoio{background:transparent;color:#c3cfdd;font-size:16px}
+.comanda-teclado button:active{background:#33485f}
+.comanda-acoes{position:sticky;bottom:0;z-index:2;flex:none;display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;background:var(--fundo)}
+.comanda-botao{flex:none;min-height:64px;padding:0 16px;border:0;border-radius:18px;font-size:20px;font-weight:800}
+.comanda-botao.contorno{border:2px solid #5b6f86;background:transparent;color:#f5f7fb}
+.comanda-botao:disabled{cursor:default}
+.comanda-acoes .principal{flex:1 1 0;background:#1a2838;color:#c3cfdd}
+.comanda-acoes .contorno,.comanda-acoes .contorno:not(.hidden)+.principal{font-size:16px}
+#deliveryConfirmRoute{display:none}
+#deliveryConfirmModal:is(.pronto,.enviando) .principal{background:#2fd06b;color:#04240f}
+#deliveryConfirmModal.enviando .comanda-teclado{opacity:.45;pointer-events:none}
+#deliveryConfirmModal.recusado #deliveryConfirmDigits span{border-color:#b3161f;color:#b3161f}
+/* Sem resposta do iFood: some o teclado e a consulta vira a ação principal. */
+#deliveryConfirmModal.consulta .comanda-teclado{display:none}
+#deliveryConfirmModal.consulta .comanda-codigo{padding-bottom:12px}
+#deliveryConfirmModal.consulta.sem-codigo .comanda-codigo{display:none}
+#deliveryConfirmModal.consulta .comanda-serra{order:1}
+#deliveryConfirmModal.consulta .comanda-espera{order:2;display:block;margin:24px 0 0;color:#f0b545;font-size:28px;line-height:34px;font-weight:900;letter-spacing:-.02em}
+#deliveryConfirmModal.consulta .comanda-aviso{order:3;flex:1 0 auto;padding:12px 0;background:none;color:#d5deea}
+#deliveryConfirmModal.consulta .comanda-aviso:empty::before{content:none}
+#deliveryConfirmModal.consulta .comanda-aviso .msg.err{color:#ffa3a7;font-size:20px;line-height:28px}
+#deliveryConfirmModal.cancelado .comanda-espera{display:none}
+#deliveryConfirmModal.consulta .comanda-acoes{order:4}
+#deliveryConfirmModal.consulta .principal{order:-1;flex:1 0 100%;background:#f5f7fb;color:#10161d;font-size:20px!important}
+#deliveryConfirmModal.consulta .principal:disabled{opacity:.6}
+#deliveryConfirmModal.consulta .contorno{display:block;flex:1 1 0}
+#deliveryConfirmModal.consulta .contorno.hidden{display:none}
+.comanda-area-carimbo{display:grid;place-items:center;height:160px}
+.comanda-carimbo{padding:3px;border:5px solid #15713a;border-radius:10px;color:#15713a;transform:rotate(-6deg)}
+.comanda-carimbo div{padding:8px 20px 10px;border:2px solid #15713a;border-radius:5px;text-align:center}
+.comanda-carimbo b{display:block;font-size:40px;line-height:42px;font-weight:900;letter-spacing:.03em}
+.comanda-carimbo span{display:block;font-size:20px;line-height:24px;font-weight:800;letter-spacing:.06em}
+#deliveryDoneModal.avisado .comanda-area-carimbo{display:none}
+#deliveryConfirmModal.sem-codigo .comanda-topo::before,#deliveryConfirmModal.sem-codigo .comanda-topo::after,#deliveryDoneModal.avisado .comanda-topo::before,#deliveryDoneModal.avisado .comanda-topo::after{content:none}
+.comanda-depois{flex:1 1 0;display:flex;flex-direction:column;min-height:150px;padding:24px 0 16px}
+.comanda-depois h3{margin:0;font-size:28px;line-height:34px;font-weight:900;letter-spacing:-.02em}
+.comanda-depois p{margin:10px 0 0;color:#d5deea;font-size:16px;line-height:24px;font-weight:500}
+.comanda-depois p:empty{display:none}
+.comanda-lista{flex:1 1 0;display:flex;flex-direction:column;gap:12px;min-height:0;margin-top:16px;overflow-y:auto;overscroll-behavior:contain}
+.comanda-lista button{flex:none;display:flex;align-items:center;gap:16px;min-height:84px;padding:10px 16px 10px 20px;border:0;border-radius:18px;background:#1a2838;color:#f5f7fb;text-align:left;cursor:pointer}
+.comanda-lista button:active{background:#33485f}
+.comanda-lista b{flex:none;min-width:68px;font-size:20px;font-weight:900;letter-spacing:-.02em}
+.comanda-lista span{flex:1;min-width:0}
+.comanda-lista strong,.comanda-lista small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.comanda-lista strong{font-size:20px;line-height:26px;font-weight:800}
+.comanda-lista small{color:#c3cfdd;font-size:16px;line-height:22px;font-weight:500}
+.comanda-lista svg{flex:none;color:#c3cfdd}
+#deliveryConfirmModal button:focus-visible,#deliveryDoneModal button:focus-visible{outline:3px solid #f0b545;outline-offset:2px}
+#courierDeliveriesList .delivery-item{scroll-margin-top:84px}
+@media(max-height:760px){
+  #deliveryConfirmModal .modal-box,#deliveryDoneModal .modal-box{padding:calc(10px + env(safe-area-inset-top)) 16px calc(14px + env(safe-area-inset-bottom))}
+  .comanda-topo{padding-top:4px;padding-bottom:10px}
+  .comanda-logo i{width:47px;height:32px;background-size:73.1px auto;background-position:-9.7px -1px}
+  .comanda-logo img{width:141px}
+  .comanda-numero{margin-top:0;font-size:40px;line-height:42px}
+  .comanda-cliente{font-size:16px;line-height:22px}
+  .comanda-endereco{-webkit-line-clamp:1;line-height:22px}
+  .comanda-codigo{padding-top:8px}
+  .comanda-casas{margin-top:2px}
+  #deliveryConfirmDigits span{height:52px;font-size:40px;line-height:46px}
+  #deliveryConfirmDigits:is([data-total="7"],[data-total="8"]) span{font-size:28px}
+  .comanda-aviso{min-height:32px;padding:4px 24px;line-height:22px}
+  .comanda-teclado,.comanda-acoes{margin-top:10px}
+  .comanda-botao{min-height:56px}
+  .comanda-area-carimbo{height:122px}
+  .comanda-carimbo b{font-size:32px;line-height:34px}
+  .comanda-carimbo span{font-size:16px;line-height:20px}
+  .comanda-depois{padding:16px 0 12px}
+  .comanda-lista button{min-height:68px}
+}
+@media(max-height:660px){.comanda-teclado{flex-basis:194px;gap:6px}}
+@media(prefers-reduced-motion:no-preference){
+  #deliveryConfirmModal.recusado .modal-box{animation:comanda-recusa .3s ease-out}
+  .comanda-carimbo{animation:comanda-carimba .28s cubic-bezier(.3,0,.2,1)}
+  .comanda-depois{animation:comanda-sobe .3s .16s cubic-bezier(.2,.8,.2,1) backwards}
+}
+@keyframes comanda-recusa{25%{transform:translateX(-10px)}50%{transform:translateX(8px)}75%{transform:translateX(-4px)}}
+@keyframes comanda-carimba{0%{transform:rotate(-14deg) scale(2.4);opacity:0}70%{transform:rotate(-6deg) scale(.94);opacity:1}}
+@keyframes comanda-sobe{from{transform:translateY(28px);opacity:0}}

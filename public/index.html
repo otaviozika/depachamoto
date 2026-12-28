@@ -57,7 +57,6 @@
 .delivery-detail{white-space:pre-wrap;overflow-wrap:anywhere}
 .delivery-detail strong{color:#9a3412}
 .delivery-section-label{font-size:12px;font-weight:900;color:#475569;text-transform:uppercase;letter-spacing:.7px;margin-top:12px}
-.delivery-code-input{font-size:28px!important;text-align:center;letter-spacing:7px;font-weight:900}
 .order-validation{grid-column:1/-1;font-size:12px;min-height:16px;margin-top:-3px}
 .order-validation.ok{color:#15803d}
 .order-validation.warn{color:#a16207}
@@ -663,9 +662,6 @@
   #courierApp .courier-mobile-nav button{min-width:0;min-height:49px;padding:5px 2px;border:0;border-radius:11px;background:transparent;color:#9ca3af;font-size:10px;font-weight:800;display:grid;place-items:center;gap:1px}
   #courierApp .courier-mobile-nav button span{display:block;font-size:18px;line-height:1}
   #courierApp .courier-mobile-nav button.active{background:#2b3442;color:#fff}
-  #deliveryConfirmModal .modal-box{padding:20px 16px}
-  #deliveryConfirmModal .delivery-code-input{height:58px;font-size:26px!important}
-  #deliveryConfirmModal #deliveryConfirmBtn{width:100%;min-height:54px}
   #scannerModal{padding:0;align-items:end;overflow:hidden}
   #scannerModal .scanner-modal-box{width:100%;max-height:100dvh;padding:18px 14px calc(17px + env(safe-area-inset-bottom));border-radius:22px 22px 0 0;overflow-y:auto}
   .scanner-camera-shell{max-height:58dvh}
@@ -1026,7 +1022,7 @@ body.suspended-mode .suspension-screen{display:flex}
 .suspension-logo{width:min(240px,70vw);height:auto;display:block}
 .suspension-message{margin:0;font-size:clamp(19px,4.6vw,24px);font-weight:800;line-height:1.4;letter-spacing:-.2px;color:#f3f5f9}
 </style>
-<link rel="stylesheet" href="/courier-dark.css?v=7">
+<link rel="stylesheet" href="/courier-dark.css?v=8">
 <!-- APPROVED COURIER DELIVERY CARD V1 -->
 <style>/* longe-rule-v1 */
 .longe-map{height:380px;border-radius:14px;overflow:hidden;border:1px solid var(--line);margin-top:12px;background:#e5e7eb;position:relative;z-index:0;isolation:isolate}
@@ -2326,25 +2322,67 @@ body.announcement-open{overflow:hidden}
 </div>
 
 <div id="deliveryConfirmModal" class="modal">
-  <div class="modal-box" style="max-width:430px">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
-      <div>
-        <h2 style="margin:0">Confirmar entrega</h2>
-        <div id="deliveryConfirmOrderLabel" class="small muted" style="margin-top:4px">Pedido</div>
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="deliveryConfirmOrderLabel" tabindex="-1">
+    <div class="comanda-papel comanda-topo">
+      <div class="comanda-marca">
+        <span class="comanda-logo" role="img" aria-label="DespacheFull"><i aria-hidden="true"></i><img src="/brand-wordmark.png" alt=""></span>
+        <button type="button" class="comanda-fechar" aria-label="Fechar" onclick="closeDeliveryConfirmModal()"><svg aria-hidden="true" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
       </div>
-      <button type="button" class="btn outline" onclick="closeDeliveryConfirmModal()">×</button>
+      <h2 id="deliveryConfirmOrderLabel" class="comanda-numero">Pedido</h2>
+      <div id="deliveryConfirmCustomer" class="comanda-cliente"></div>
+      <div id="deliveryConfirmAddress" class="comanda-endereco"></div>
     </div>
-    <div class="warning" style="margin-top:16px">
-      Peça ao cliente o código/localizador da entrega e digite abaixo. O DespacheFull enviará a confirmação diretamente ao iFood.
-    </div>
-    <form id="deliveryConfirmForm" class="form">
-      <label>Código do cliente
-        <input id="deliveryConfirmCode" class="delivery-code-input" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="00000000">
-      </label>
-      <button id="deliveryConfirmBtn" type="submit" class="btn success">✅ Confirmar entrega</button>
+    <form id="deliveryConfirmForm" class="comanda-papel comanda-codigo">
+      <label id="deliveryConfirmAsk" for="deliveryConfirmCode">Peça o código ao cliente</label>
+      <div class="comanda-casas">
+        <div id="deliveryConfirmDigits" aria-hidden="true"></div>
+        <input id="deliveryConfirmCode" type="text" inputmode="none" autocomplete="one-time-code" maxlength="8" aria-describedby="deliveryConfirmMsg">
+      </div>
     </form>
-    <div id="deliveryConfirmMsg" aria-live="polite"></div>
-    <button id="deliveryConfirmHelp" type="button" class="btn outline hidden" onclick="requestIfoodConfirmationHelp()">Acionar caixa</button>
+    <h3 class="comanda-espera">Aguardando o iFood</h3>
+    <div id="deliveryConfirmMsg" class="comanda-aviso" aria-live="polite"></div>
+    <svg class="comanda-serra" aria-hidden="true" viewBox="0 0 350 12" preserveAspectRatio="none"><path d="M0 0H350L343 12L336 0L329 12L322 0L315 12L308 0L301 12L294 0L287 12L280 0L273 12L266 0L259 12L252 0L245 12L238 0L231 12L224 0L217 12L210 0L203 12L196 0L189 12L182 0L175 12L168 0L161 12L154 0L147 12L140 0L133 12L126 0L119 12L112 0L105 12L98 0L91 12L84 0L77 12L70 0L63 12L56 0L49 12L42 0L35 12L28 0L21 12L14 0L7 12L0 0Z"/></svg>
+    <div class="comanda-teclado" role="group" aria-label="Teclado do código">
+        <button type="button" onclick="pressDeliveryKey('1')">1</button>
+        <button type="button" onclick="pressDeliveryKey('2')">2</button>
+        <button type="button" onclick="pressDeliveryKey('3')">3</button>
+        <button type="button" onclick="pressDeliveryKey('4')">4</button>
+        <button type="button" onclick="pressDeliveryKey('5')">5</button>
+        <button type="button" onclick="pressDeliveryKey('6')">6</button>
+        <button type="button" onclick="pressDeliveryKey('7')">7</button>
+        <button type="button" onclick="pressDeliveryKey('8')">8</button>
+        <button type="button" onclick="pressDeliveryKey('9')">9</button>
+        <button type="button" class="comanda-tecla-apoio" onclick="pressDeliveryKey('clear')">Limpar</button>
+        <button type="button" onclick="pressDeliveryKey('0')">0</button>
+        <button type="button" class="comanda-tecla-apoio" aria-label="Apagar último número" onclick="pressDeliveryKey('back')"><svg aria-hidden="true" viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 5H9L2.5 12 9 19h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1zM12 9.5l5 5M17 9.5l-5 5"/></svg></button>
+    </div>
+    <div class="comanda-acoes">
+      <button id="deliveryConfirmHelp" type="button" class="comanda-botao contorno hidden" onclick="requestIfoodConfirmationHelp()">Acionar caixa</button>
+      <button id="deliveryConfirmBtn" type="submit" form="deliveryConfirmForm" class="comanda-botao principal">Confirmar entrega</button>
+      <button id="deliveryConfirmRoute" type="button" class="comanda-botao contorno" onclick="closeDeliveryConfirmModal()">Ver minha rota</button>
+    </div>
+  </div>
+</div>
+
+<div id="deliveryDoneModal" class="modal">
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="deliveryDoneTitle" tabindex="-1">
+    <div class="comanda-papel comanda-topo">
+      <div class="comanda-marca">
+        <span class="comanda-logo" role="img" aria-label="DespacheFull"><i aria-hidden="true"></i><img src="/brand-wordmark.png" alt=""></span>
+        <button type="button" class="comanda-fechar" aria-label="Fechar" onclick="closeDeliveryDone()"><svg aria-hidden="true" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+      </div>
+      <h2 id="deliveryDoneOrderLabel" class="comanda-numero">Pedido</h2>
+      <div id="deliveryDoneCustomer" class="comanda-cliente"></div>
+      <div id="deliveryDoneAddress" class="comanda-endereco"></div>
+    </div>
+    <div class="comanda-papel comanda-area-carimbo"><div class="comanda-carimbo"><div><b>ENTREGUE</b><span id="deliveryDoneTime"></span></div></div></div>
+    <svg class="comanda-serra" aria-hidden="true" viewBox="0 0 350 12" preserveAspectRatio="none"><path d="M0 0H350L343 12L336 0L329 12L322 0L315 12L308 0L301 12L294 0L287 12L280 0L273 12L266 0L259 12L252 0L245 12L238 0L231 12L224 0L217 12L210 0L203 12L196 0L189 12L182 0L175 12L168 0L161 12L154 0L147 12L140 0L133 12L126 0L119 12L112 0L105 12L98 0L91 12L84 0L77 12L70 0L63 12L56 0L49 12L42 0L35 12L28 0L21 12L14 0L7 12L0 0Z"/></svg>
+    <div class="comanda-depois">
+      <h3 id="deliveryDoneTitle" aria-live="polite">Entrega confirmada</h3>
+      <p id="deliveryDoneText"></p>
+      <div id="deliveryDoneList" class="comanda-lista"></div>
+    </div>
+    <button type="button" class="comanda-botao contorno" onclick="closeDeliveryDone()">Voltar para a rota</button>
   </div>
 </div>
 
@@ -4385,6 +4423,8 @@ const activeIfoodConfirmationRequests=new Set();
 const uncertainIfoodConfirmations=new Set();
 const confirmedIfoodDeliveries=new Set();
 let courierDeliveryFeedbackTimer;
+// Últimas entregas carregadas, para a comanda mostrar cliente, endereço e o que falta.
+let courierDeliveriesNow={current:[],pending:[]};
 
 function courierDeliveryBadge(x){
   const s=String(x?.state||'').toUpperCase();
@@ -4615,7 +4655,7 @@ function courierDeliveryRow(x){
       ? `<button type="button" class="btn outline" onclick='openDeliveryConfirmModal(${JSON.stringify(x.order_id)},${JSON.stringify(x.display_id||x.local_order_number||"")},true)'>Consultar confirmação</button>`
       : '';
 
-  return `<div class="delivery-item">
+  return `<div class="delivery-item" data-order-id="${escapeHtml(x.order_id)}">
     <div class="delivery-item-head">
       <div>
         <div class="delivery-orderline"><span class="delivery-order">${display}</span><span class="delivery-platform-logo ${platform==='ifood'?'ifood':'anotaai'}">${escapeHtml(platformLabel)}</span></div>
@@ -4665,6 +4705,8 @@ async function loadCourierDeliveries(){
     const current=[...(ifood.current||[]).map(x=>({...x,platform:'ifood'})),...(anotaai.current||[])].sort(byDeparture);
     const pending=[...(ifood.pending||[]).map(x=>({...x,platform:'ifood'})),...(anotaai.pending||[])].sort(byDeparture);
     const completed=[...(ifood.completed||[]).map(x=>({...x,platform:'ifood'})),...(anotaai.completed||[])].sort(byDeparture);
+    courierDeliveriesNow={current,pending};
+    if(typeof renderDeliveryDone==='function')renderDeliveryDone();
     const hasAny=current.length||pending.length||completed.length;
     const routeBadge=$('courierRouteBadge');
     const attentionCount=current.filter(x=>x.can_confirm===true).length+pending.length;
@@ -4997,13 +5039,128 @@ async function confirmAnotaAiDelivery(orderId,displayId){
   }
 }
 
+// Comanda da entrega: só aparência. O envio e as consultas ao iFood ficam nas funções seguintes.
+const DELIVERY_FINISHED_STATES=['CONCLUDED','VERIFIED','CANCELLED'];
+function findCourierDelivery(orderId){
+  return [...courierDeliveriesNow.current,...courierDeliveriesNow.pending].find(x=>String(x.order_id)===String(orderId))||null;
+}
+function deliveryNumberLabel(displayId){return '#'+String(displayId||'').replace(/^#/,'')}
+function deliveryStreetLabel(x){
+  const t=v=>String(v||'').trim();
+  const p=x?.address_parts||{};
+  const street=t(p.street),number=t(p.number);
+  if(!street)return t(x?.navigation?.address);
+  return number&&!new RegExp('(?:^|\\D)'+number.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'$').test(street)?street+', '+number:street;
+}
+function fillDeliveryTicket(prefix,orderId,displayId){
+  const x=findCourierDelivery(orderId);
+  const name=String(x?.customer_name||'').trim();
+  $(prefix+'OrderLabel').textContent=deliveryNumberLabel(displayId);
+  $(prefix+'Customer').textContent=name;
+  $(prefix+'Address').textContent=[deliveryStreetLabel(x),String(x?.address_parts?.neighborhood||'').trim()].filter(Boolean).join(' · ');
+  return name;
+}
+function syncDeliveryTicket(){
+  const target=deliveryConfirmationTarget,modal=$('deliveryConfirmModal');
+  if(!target||!modal)return;
+  const code=String($('deliveryConfirmCode').value||'');
+  const status=target.statusOnly===true;
+  const sending=activeIfoodConfirmationRequests.has(target.orderId);
+  const refused=!status&&!sending&&!!code&&target.rejectedCode===code;
+  const blocked=refused&&target.repeatedRejections>=2;
+  modal.classList.toggle('consulta',status);
+  modal.classList.toggle('sem-codigo',status&&!code);
+  modal.classList.toggle('cancelado',target.cancelled===true);
+  modal.classList.toggle('enviando',!status&&sending);
+  modal.classList.toggle('recusado',refused);
+  modal.classList.toggle('pronto',!status&&code.length>=4&&!blocked);
+  const total=Math.max(4,code.length);
+  const digits=$('deliveryConfirmDigits');
+  digits.dataset.total=String(total);
+  digits.replaceChildren(...Array.from({length:total},(_,i)=>{
+    const cell=document.createElement('span');
+    cell.textContent=code[i]||'\u00a0';
+    cell.className=i<code.length?'cheia':i===code.length&&!status?'vez':'';
+    return cell;
+  }));
+  $('deliveryConfirmAsk').textContent=status?'Código digitado':target.customer?`Peça o código para ${target.customer}`:'Peça o código ao cliente';
+  if(!status)$('deliveryConfirmBtn').textContent=sending?'Enviando ao iFood…'
+    :blocked?'Digite de novo'
+    :code.length<4?'Digite o código':'Confirmar entrega';
+}
+function pressDeliveryKey(key){
+  const target=deliveryConfirmationTarget,input=$('deliveryConfirmCode');
+  if(!target||target.statusOnly||activeIfoodConfirmationRequests.has(target.orderId))return;
+  // Depois de um código recusado, o próximo número já começa outro código.
+  const code=key!=='back'&&input.value&&target.rejectedCode===input.value?'':input.value;
+  const next=key==='clear'?'':key==='back'?code.slice(0,-1):(code+key).slice(0,8);
+  if(next===input.value)return;
+  input.value=next;
+  input.dispatchEvent(new Event('input',{bubbles:true}));
+}
+function onDeliveryCodeInput(){
+  const input=$('deliveryConfirmCode'),clean=input.value.replace(/\D/g,'').slice(0,8);
+  if(clean!==input.value)input.value=clean;
+  const target=deliveryConfirmationTarget;
+  if(target&&!target.statusOnly&&!activeIfoodConfirmationRequests.has(target.orderId))message('deliveryConfirmMsg','','');
+  syncDeliveryTicket();
+}
+
+let deliveryDone=null;
+function showDeliveryDone(target,notice=''){
+  deliveryDone={orderId:target.orderId,notice};
+  fillDeliveryTicket('deliveryDone',target.orderId,target.displayId);
+  $('deliveryDoneTime').textContent=new Date().toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',weekday:'long',hour:'2-digit',minute:'2-digit'}).replace('-feira','');
+  const modal=$('deliveryDoneModal');
+  modal.classList.toggle('avisado',!!notice);
+  renderDeliveryDone();
+  modal.style.display='grid';
+  modal.querySelector('.modal-box').focus({preventScroll:true});
+  if(!notice)navigator.vibrate?.(40);
+}
+function closeDeliveryDone(){deliveryDone=null;$('deliveryDoneModal').style.display='none'}
+function renderDeliveryDone(){
+  if(!deliveryDone)return;
+  // Na última entrega a saída se encerra e a lista volta vazia: vale a que estava na tela.
+  if(courierDeliveriesNow.current.length)deliveryDone.orders=courierDeliveriesNow.current;
+  const all=deliveryDone.orders||[];
+  const left=courierDeliveriesNow.current.filter(x=>String(x.order_id)!==deliveryDone.orderId&&!confirmedIfoodDeliveries.has(String(x.order_id))&&
+    !DELIVERY_FINISHED_STATES.includes(String(x.state||'').toUpperCase()));
+  const cancelled=all.some(x=>String(x.state||'').toUpperCase()==='CANCELLED');
+  const pick='Toque na que você vai fazer agora.';
+  let title,text;
+  if(deliveryDone.notice){title='O caixa foi avisado';text=deliveryDone.notice.replace(/^Caixa avisado\.\s*/,'')}
+  else if(left.length){title=left.length===1?'Falta 1 entrega':`Faltam ${left.length} entregas`;text=pick}
+  else if(!all.length){title='Entrega confirmada';text=''}
+  else{
+    title=all.length>1?'Era a última':'Entrega confirmada';
+    text=cancelled||all.length===1?'Nenhuma entrega pendente nesta saída.':`As ${all.length} entregas da saída estão confirmadas.`;
+  }
+  $('deliveryDoneTitle').textContent=title;
+  $('deliveryDoneText').textContent=text;
+  $('deliveryDoneList').innerHTML=left.map(x=>{
+    const waiting=['PROCESSING','RECONCILING'].includes(String(x.state||'').toUpperCase())||uncertainIfoodConfirmations.has(String(x.order_id));
+    return `<button type="button" data-order-id="${escapeHtml(x.order_id)}" onclick="goToCourierDelivery(this.dataset.orderId)">
+      <b>${escapeHtml(deliveryNumberLabel(x.display_id||x.local_order_number))}</b>
+      <span><strong>${escapeHtml(String(x.customer_name||'').trim()||'Cliente')}</strong><small>${escapeHtml(waiting?'Aguardando o iFood':deliveryStreetLabel(x))}</small></span>
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>`;
+  }).join('');
+}
+function goToCourierDelivery(orderId){
+  closeDeliveryDone();
+  if(!document.querySelector('#courierApp [data-courier-panel="route"]')?.classList.contains('active'))activateCourierTab('route',null,false);
+  const card=[...document.querySelectorAll('#courierDeliveriesList .delivery-item')].find(x=>x.dataset.orderId===String(orderId));
+  card?.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+}
+
 function setIfoodConfirmationMode(target,statusOnly){
   target.statusOnly=statusOnly;
   if(!statusOnly)clearTimeout(target.statusTimer);
   $('deliveryConfirmCode').disabled=statusOnly;
   const button=$('deliveryConfirmBtn');
-  button.textContent=statusOnly?'Consultar status':'✅ Confirmar entrega';
+  button.textContent=statusOnly?'Consultar status':'Confirmar entrega';
   button.disabled=activeIfoodConfirmationRequests.has(target.orderId);
+  if(typeof syncDeliveryTicket==='function')syncDeliveryTicket();
 }
 
 function showIfoodConfirmationHelp(target){
@@ -5024,6 +5181,7 @@ async function requestIfoodConfirmationHelp(){
     if(confirmedIfoodDeliveries.has(target.orderId))return;
     if(deliveryConfirmationTarget===target)closeDeliveryConfirmModal();
     message('courierDeliveryFeedback',result.message,'ok');
+    if(typeof showDeliveryDone==='function')showDeliveryDone(target,result.message);
     clearTimeout(courierDeliveryFeedbackTimer);
     courierDeliveryFeedbackTimer=setTimeout(()=>message('courierDeliveryFeedback','',''),5000);
   }catch(err){
@@ -5049,6 +5207,10 @@ function openDeliveryConfirmModal(orderId,displayId,statusOnly=false){
   if(confirmedIfoodDeliveries.has(orderId))return;
   deliveryConfirmationTarget={orderId,displayId:String(displayId||'')};
   $('deliveryConfirmOrderLabel').textContent='Pedido #'+String(displayId||'').replace(/^#/,'');
+  if(typeof fillDeliveryTicket==='function'){
+    closeDeliveryDone();
+    deliveryConfirmationTarget.customer=fillDeliveryTicket('deliveryConfirm',orderId,displayId).split(/\s+/)[0];
+  }
   $('deliveryConfirmCode').value='';
   const help=$('deliveryConfirmHelp');
   help?.classList.add('hidden');
@@ -5059,7 +5221,10 @@ function openDeliveryConfirmModal(orderId,displayId,statusOnly=false){
   if(deliveryConfirmationTarget.statusOnly){
     showIfoodConfirmationHelp(deliveryConfirmationTarget);
     scheduleIfoodStatusCheck(deliveryConfirmationTarget,0);
-  }else setTimeout(()=>$('deliveryConfirmCode')?.focus(),80);
+  }
+  // No celular o código entra pelas teclas da comanda; o campo só recebe foco onde há teclado físico.
+  setTimeout(()=>(matchMedia('(pointer:fine)').matches&&!deliveryConfirmationTarget?.statusOnly
+    ?$('deliveryConfirmCode'):$('deliveryConfirmModal').querySelector('.modal-box'))?.focus({preventScroll:true}),80);
 }
 
 function closeDeliveryConfirmModal(){
@@ -5074,7 +5239,8 @@ function acceptIfoodConfirmation(target){
   if(confirmedIfoodDeliveries.has(orderId))return;
   confirmedIfoodDeliveries.add(orderId);
   uncertainIfoodConfirmations.delete(orderId);
-  if(deliveryConfirmationTarget?.orderId===orderId){
+  const onScreen=deliveryConfirmationTarget?.orderId===orderId;
+  if(onScreen){
     $('deliveryConfirmCode').value='';
     closeDeliveryConfirmModal();
   }
@@ -5082,6 +5248,8 @@ function acceptIfoodConfirmation(target){
   message('courierDeliveryFeedback',label?`Entrega #${label} confirmada.`:'Entrega confirmada.','ok');
   clearTimeout(courierDeliveryFeedbackTimer);
   courierDeliveryFeedbackTimer=setTimeout(()=>message('courierDeliveryFeedback','',''),5000);
+  // Se ele já saiu da comanda, fica só o aviso na rota.
+  if(onScreen&&typeof showDeliveryDone==='function')showDeliveryDone(target);
   queueCourierResourceRefresh({dashboard:true,deliveries:true});
 }
 
@@ -5126,6 +5294,7 @@ async function runIfoodConfirmation(target){
   clearTimeout(target.statusTimer);
   activeIfoodConfirmationRequests.add(orderId);
   $('deliveryConfirmBtn').disabled=true;
+  if(typeof syncDeliveryTicket==='function')syncDeliveryTicket();
   const isCurrent=()=>deliveryConfirmationTarget===target;
   const show=(text,type)=>{if(isCurrent())message('deliveryConfirmMsg',text,type)};
   try{
@@ -5187,6 +5356,7 @@ async function runIfoodConfirmation(target){
       acceptIfoodConfirmation(target);
     }else if(latest?.state==='CANCELLED'){
       target.automaticChecks=10;
+      target.cancelled=true;
       show('Pedido cancelado no iFood.','err');
       queueCourierResourceRefresh({deliveries:true});
     }else if(latest?.retry_allowed===true){
@@ -5196,7 +5366,7 @@ async function runIfoodConfirmation(target){
     }else{
       show((target.automaticChecks||0)>=10
         ?'Status ainda pendente. Você pode seguir para outra entrega e avisar o caixa.'
-        :'Aguardando o iFood. O aplicativo está verificando o status automaticamente.','');
+        :'O aplicativo está verificando o status automaticamente.','');
     }
   }finally{
     activeIfoodConfirmationRequests.delete(orderId);
@@ -7659,6 +7829,7 @@ $('courierProfileForm').onsubmit=saveCourierProfile;
 $('deleteCourierForm').onsubmit=submitDeleteCourier;
 $('myPixForm').onsubmit=saveMyPix;
 $('deliveryConfirmForm').onsubmit=submitDeliveryConfirmation;
+$('deliveryConfirmCode').oninput=onDeliveryCodeInput;
 $('passwordForm').onsubmit=changePassword;
 $('announcementForm').onsubmit=submitAnnouncement;
 $('announcementMessageInput').addEventListener('input',updateAnnouncementCharCount);
