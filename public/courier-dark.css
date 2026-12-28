@@ -370,8 +370,8 @@ body:has(#courierApp:not(.hidden)){background:#0c141e;color:#f5f7fb}
 #deliveryConfirmDigits span{flex:1 1 0;box-sizing:border-box;height:68px;border-bottom:4px solid #a5854a;color:var(--tinta);font-size:52px;line-height:62px;font-weight:900;text-align:center}
 #deliveryConfirmDigits span.cheia{border-color:var(--tinta)}
 #deliveryConfirmDigits span.vez{border-bottom-width:6px;border-color:var(--carimbo)}
-#deliveryConfirmDigits:is([data-total="5"],[data-total="6"]) span{font-size:40px}
-#deliveryConfirmDigits:is([data-total="7"],[data-total="8"]) span{font-size:32px}
+#deliveryConfirmDigits[data-total="5"] span,#deliveryConfirmDigits[data-total="6"] span{font-size:40px}
+#deliveryConfirmDigits[data-total="7"] span,#deliveryConfirmDigits[data-total="8"] span{font-size:32px}
 /* O campo de verdade fica por cima das casas, transparente: colar e teclado físico continuam valendo. */
 #deliveryConfirmModal #deliveryConfirmCode{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;background:transparent;color:transparent;caret-color:transparent;font-size:16px;opacity:0;cursor:pointer}
 @media(pointer:fine){.comanda-casas:focus-within{outline:2px solid var(--tinta);outline-offset:4px}}
@@ -393,7 +393,7 @@ body:has(#courierApp:not(.hidden)){background:#0c141e;color:#f5f7fb}
 .comanda-acoes .principal{flex:1 1 0;background:var(--tecla);color:var(--apoio)}
 .comanda-acoes .contorno,.comanda-acoes .contorno:not(.hidden)+.principal{font-size:16px}
 #deliveryConfirmRoute{display:none}
-#deliveryConfirmModal:is(.pronto,.enviando) .principal{background:var(--marca);color:#fff}
+#deliveryConfirmModal.pronto .principal,#deliveryConfirmModal.enviando .principal{background:var(--marca);color:#fff}
 #deliveryConfirmModal.enviando .comanda-teclado{opacity:.45;pointer-events:none}
 #deliveryConfirmModal.recusado #deliveryConfirmDigits span{border-color:var(--erro);color:var(--erro)}
 /* Sem resposta do iFood: some o teclado e a consulta vira a ação principal. */
@@ -441,7 +441,7 @@ body:has(#courierApp:not(.hidden)){background:#0c141e;color:#f5f7fb}
 .comanda-lista strong{font-size:20px;line-height:26px;font-weight:800}
 .comanda-lista small{color:var(--apoio);font-size:16px;line-height:22px;font-weight:500}
 .comanda-lista svg{flex:none;color:var(--marca-clara)}
-.comanda-lista button:active :is(small,svg){color:#fff}
+.comanda-lista button:active small,.comanda-lista button:active svg{color:#fff}
 #deliveryConfirmModal button:focus-visible,#anotaConfirmModal button:focus-visible,#deliveryDoneModal button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #courierDeliveriesList .delivery-item{scroll-margin-top:84px}
 @media(max-height:760px){
@@ -456,7 +456,7 @@ body:has(#courierApp:not(.hidden)){background:#0c141e;color:#f5f7fb}
   .comanda-codigo{padding-top:8px}
   .comanda-casas{margin-top:2px}
   #deliveryConfirmDigits span{height:52px;font-size:40px;line-height:46px}
-  #deliveryConfirmDigits:is([data-total="7"],[data-total="8"]) span{font-size:28px}
+  #deliveryConfirmDigits[data-total="7"] span,#deliveryConfirmDigits[data-total="8"] span{font-size:28px}
   .comanda-aviso{min-height:26px;padding-top:4px;padding-bottom:0;line-height:22px}
   .comanda-teclado,.comanda-acoes{margin-top:10px}
   .comanda-botao{min-height:56px}

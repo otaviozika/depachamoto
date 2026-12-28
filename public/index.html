@@ -5171,7 +5171,7 @@ let deliveryDone=null;
 function showDeliveryDone(target,notice=''){
   deliveryDone={orderId:target.orderId,notice,departedAt:findCourierDelivery(target.orderId)?.departed_at||null};
   fillDeliveryTicket('deliveryDone',target.orderId,target.displayId);
-  $('deliveryDoneTime').textContent=new Date().toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',weekday:'long',hour:'2-digit',minute:'2-digit'}).replace('-feira','');
+  $('deliveryDoneTime').textContent=new Date(serverNowMs()).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',weekday:'long',hour:'2-digit',minute:'2-digit'}).replace('-feira','');
   const modal=$('deliveryDoneModal');
   modal.classList.toggle('avisado',!!notice);
   renderDeliveryDone();

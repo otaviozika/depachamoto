@@ -30,6 +30,7 @@ function harness({current=[order("3134"),order("3135"),order("3137")],target={}}
   const context=vm.createContext({
     $:id=>fields[id]??=element(),document:{createElement:element},Event:class{},navigator:{},
     message:(id,text)=>messages.push(text),
+    serverNowMs:()=>Date.parse("2026-12-18T23:41:00.000Z"),
     courierDeliveriesNow:{current,pending:[],completed:[]},
     deliveryConfirmationTarget:{orderId:"3134",displayId:"3134",...target},
     activeIfoodConfirmationRequests:new Set(),uncertainIfoodConfirmations:new Set(),confirmedIfoodDeliveries:new Set(),confirmedAnotaAiDeliveries:new Set()
@@ -96,6 +97,7 @@ test("carimbo mostra só o que falta, sem impor ordem e sem executar texto do cl
   h.context.confirmedIfoodDeliveries.add("3134").add("3138");
   h.context.showDeliveryDone({orderId:"3134",displayId:"3134"});
   assert.equal(h.fields.deliveryDoneTitle.textContent,"Faltam 2 entregas");
+  assert.match(h.fields.deliveryDoneTime.textContent,/^sexta,? (?:às )?20:41$/);
   const list=h.fields.deliveryDoneList.innerHTML;
   assert.deepEqual([...list.matchAll(/data-order-id="(\d+)"/g)].map(x=>x[1]),["3135","3139"]);
   assert.ok(!list.includes("<img"));
