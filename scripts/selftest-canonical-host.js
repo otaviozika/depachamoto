@@ -21,7 +21,7 @@ function extract(source, start) {
   throw new Error("fim da função não encontrado");
 }
 
-function browser({ href, storage = {}, storageThrows = false }) {
+function browser({ href, storage = {}, storageThrows = false, standalone = false, userAgent = "Chrome Windows", userAgentData = {} }) {
   const url = new URL(href);
   const replaced = [];
   const localStorage = {
@@ -30,9 +30,16 @@ function browser({ href, storage = {}, storageThrows = false }) {
     getItem: k => (k in storage ? storage[k] : null)
   };
   const location = { hostname: url.hostname, protocol: url.protocol, pathname: url.pathname, search: url.search, hash: url.hash, replace: u => replaced.push(u) };
-  const ctx = vm.createContext({ localStorage, location, JSON, Array, String });
-  vm.runInContext(`const OFFLINE_QUEUE_PREFIX='dm_departure_queue_v17_';\n${extract(html, "function hasPendingOfflineDepartures(")}\n${extract(html, "function moveToCanonicalHost(")}`, ctx);
-  return { move: host => vm.runInContext(`moveToCanonicalHost(${JSON.stringify(host)})`, ctx), replaced };
+  const timers = [], classes = [];
+  const ctx = vm.createContext({
+    localStorage, location, JSON, Array, String,
+    window: { matchMedia: () => ({ matches: standalone }) },
+    navigator: { userAgent, userAgentData },
+    document: { body: { classList: { add: name => classes.push(name) } } },
+    setTimeout: (fn, ms) => timers.push({ fn, ms })
+  });
+  vm.runInContext(`const OFFLINE_QUEUE_PREFIX='dm_departure_queue_v17_';\n${extract(html, "function hasPendingOfflineDepartures(")}\n${extract(html, "function installedOnDesktop(")}\n${extract(html, "function moveToCanonicalHost(")}`, ctx);
+  return { move: host => vm.runInContext(`moveToCanonicalHost(${JSON.stringify(host)})`, ctx), replaced, timers, classes };
 }
 
 const OLD = "https://depachamoto.onrender.com/?attendance_token=abc#x";
@@ -49,6 +56,39 @@ test("ligado: leva ao domínio principal mantendo caminho, parâmetros e âncora
   const b = browser({ href: OLD, storage: { other: "1", "dm_departure_queue_v17_5": "[]" } });
   assert.equal(b.move(NEW), true);
   assert.deepEqual(b.replaced, ["https://app.exemplo.com.br/?attendance_token=abc#x"]);
+});
+
+test("app instalado no computador: espera o navegador reler o manifesto, com a tela de carregamento", () => {
+  const b = browser({ href: OLD, standalone: true });
+  assert.equal(b.move(NEW), true);
+  assert.deepEqual(b.replaced, []);
+  assert.deepEqual(b.classes, ["moving-host"]);
+  assert.equal(b.timers.length, 1);
+  assert.equal(b.timers[0].ms, 3000);
+  b.timers[0].fn();
+  assert.deepEqual(b.replaced, ["https://app.exemplo.com.br/?attendance_token=abc#x"]);
+  assert.match(html, /body\.moving-host #sessionBoot\{display:grid!important\}/);
+});
+
+test("celular instalado e navegador comum: levam na hora, sem espera", () => {
+  for (const options of [
+    { standalone: true, userAgent: "Android Chrome Mobile" },
+    { standalone: true, userAgent: "iPhone Safari", userAgentData: null },
+    { standalone: false }
+  ]) {
+    const b = browser({ href: OLD, ...options });
+    assert.equal(b.move(NEW), true);
+    assert.equal(b.replaced.length, 1);
+    assert.equal(b.timers.length, 0);
+  }
+});
+
+test("os dois endereços se reconhecem como o mesmo app (sem faixa branca)", () => {
+  const manifest = JSON.parse(fs.readFileSync(new URL("../public/manifest.webmanifest", import.meta.url), "utf8"));
+  assert.deepEqual(manifest.scope_extensions, [{ type: "origin", origin: "https://app.despachefull.com.br" }]);
+  assert.match(server, /const INSTALLED_APP_ID = "https:\/\/depachamoto\.onrender\.com\/";/);
+  const route = server.indexOf('app.get("/.well-known/web-app-origin-association"');
+  assert.ok(route > 0 && route < server.indexOf('app.get("/{*splat}"'));
 });
 
 test("NÃO leva quando há saída guardada sem internet neste aparelho", () => {

@@ -122,13 +122,15 @@ Com o resumo vazio por alguns dias de operação normal, a política pode passar
 
 ## Domínio próprio
 
-O app funciona em qualquer endereço apontado para o serviço; nada no código depende de `depachamoto.onrender.com`. A sessão, a instalação na tela inicial, as notificações e a **fila de saídas feitas sem internet** ficam guardadas no aparelho, presas ao endereço em que foram criadas. Por isso a troca é feita em etapas:
+O app funciona em qualquer endereço apontado para o serviço; só a autorização da faixa branca (abaixo) cita `depachamoto.onrender.com`. A sessão, a instalação na tela inicial, as notificações e a **fila de saídas feitas sem internet** ficam guardadas no aparelho, presas ao endereço em que foram criadas. Por isso a troca é feita em etapas:
 
 1. **Registrar o domínio** (ex.: `suaempresa.com.br` no registro.br).
 2. **Render → serviço `despachefull` → Settings → Custom Domains → Add**: informar `app.suaempresa.com.br` e criar no DNS o registro que o Render mostrar (CNAME para `depachamoto.onrender.com`). O Render emite o HTTPS sozinho. A partir daqui os dois endereços funcionam.
 3. **Avisar a equipe**: abrir o endereço novo, entrar de novo e adicionar à tela inicial; admins reativam as notificações em Sistema.
 4. **Definir `CANONICAL_HOST=app.suaempresa.com.br`** no Render. Quem abrir o endereço antigo passa a ser levado ao novo pelo próprio navegador, **somente quando não houver saída guardada sem internet naquele aparelho** (ela é enviada antes, no endereço antigo). API, tempo real e integrações continuam respondendo nos dois endereços.
 5. Atualizar links externos que usem o endereço antigo (integração Tagme, QR Codes ou links impressos da página Old Man). O endereço antigo continua funcionando enquanto o serviço existir no Render.
+
+**Faixa branca no app instalado:** quem instalou no computador pelo endereço antigo via, no topo, uma faixa do navegador com o endereço novo. O `scope_extensions` do manifesto e a rota `/.well-known/web-app-origin-association` dizem ao Chrome e ao Edge que os dois endereços são o mesmo app. No computador, a troca de endereço espera 3 segundos para o navegador ler essa autorização; a faixa some a partir da segunda abertura. Se o domínio mudar, atualize os dois (`public/manifest.webmanifest` e `INSTALLED_APP_ID` em `server.js`). Reinstalar o app pelo endereço novo também resolve e dispensa a espera.
 
 Para desligar, basta apagar `CANONICAL_HOST`. Teste: `node scripts/selftest-canonical-host.js`.
 

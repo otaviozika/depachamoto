@@ -1539,6 +1539,14 @@ async function seedAdmin() {
 }
 await seedAdmin();
 
+// Quem instalou o app pelo endereço antigo é levado ao domínio principal, e o
+// navegador mostrava uma faixa branca com o endereço. Esta autorização, junto do
+// "scope_extensions" do manifesto, diz que os dois endereços são o mesmo app.
+const INSTALLED_APP_ID = "https://depachamoto.onrender.com/";
+app.get("/.well-known/web-app-origin-association", (_req, res) => {
+  res.json({ [INSTALLED_APP_ID]: { scope: "/" } });
+});
+
 app.use(express.static(path.join(__dirname, "public"), {
   maxAge: "1h",
   setHeaders(res, filePath) {

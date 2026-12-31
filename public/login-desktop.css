@@ -67,7 +67,6 @@
 #loginScreen .auth-box:has(#loginForm:not(.hidden)) #tabLogin,
 #loginScreen .auth-box:has(#registerForm:not(.hidden)) #tabRegister{display:none}
 #loginScreen .auth-box:has(#registerForm:not(.hidden)) #tabLogin{display:block}
-#loginScreen .auth-box>.creator-signature{display:none}
 
 @media (min-width:901px){
   #loginScreen.login{position:relative;display:grid;grid-template-columns:minmax(520px,1.12fr) minmax(440px,.88fr);width:100%;min-height:100svh;overflow:auto;background:#080a0d;color:#f5f6f7}

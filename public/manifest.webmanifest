@@ -4,6 +4,9 @@
   "description": "Plataforma de despacho, operação e acompanhamento de entregas.",
   "start_url": "/",
   "scope": "/",
+  "scope_extensions": [
+    { "type": "origin", "origin": "https://app.despachefull.com.br" }
+  ],
   "display": "standalone",
   "background_color": "#111827",
   "theme_color": "#111827",

@@ -17,9 +17,10 @@
 .session-boot-logo{width:min(230px,68vw);height:auto}
 .session-boot-spinner{width:30px;height:30px;border:3px solid rgba(255,255,255,.16);border-top-color:#f22945;border-radius:50%;animation:session-boot-spin .8s linear infinite}
 .session-boot p{margin:0;color:#aeb8c3;font-size:13px;font-weight:650}
+body.moving-host #sessionBoot{display:grid!important}
 @keyframes session-boot-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.session-boot-spinner{animation:none;border-color:#f22945}}
-.login{min-height:100vh;display:grid;place-items:center;background:linear-gradient(135deg,#111827,#293548);padding:20px}.auth-box{width:min(450px,100%);background:#fff;border-radius:20px;padding:30px;box-shadow:0 30px 80px rgba(0,0,0,.35)}.logo{font-size:25px;font-weight:900}.logo span{color:var(--primary)}.creator-signature{font-size:10px;font-weight:600;letter-spacing:2.2px;color:#94a3b8;margin-top:3px;margin-left:31px;line-height:1.2}.auth-box .creator-signature{margin-left:0;text-align:center;margin-bottom:14px}.side .creator-signature{margin-bottom:22px}
+.login{min-height:100vh;display:grid;place-items:center;background:linear-gradient(135deg,#111827,#293548);padding:20px}.auth-box{width:min(450px,100%);background:#fff;border-radius:20px;padding:30px;box-shadow:0 30px 80px rgba(0,0,0,.35)}.logo{font-size:25px;font-weight:900}.logo span{color:var(--primary)}
 .brand-logo-login{display:block;width:min(340px,92%);height:auto;margin:0 auto 12px}.brand-wordmark-sidebar{display:block;width:190px;max-width:100%;height:auto;margin:0 auto}.brand-wordmark-header{display:block;width:175px;max-width:38vw;height:auto;max-height:38px;object-fit:contain}.brand-wordmark-kds{display:block;width:215px;max-width:100%;height:auto;max-height:42px;object-fit:contain}
 .tabs{display:flex;background:#f3f4f6;padding:4px;border-radius:11px;margin:20px 0}.tabs button{flex:1;border:0;background:transparent;padding:10px;border-radius:8px;cursor:pointer}.tabs .on{background:#fff;font-weight:800;box-shadow:0 1px 5px #0001}
 .form{display:grid;gap:13px}.form label{font-size:13px;font-weight:700}.form input,.form select{width:100%;display:block;padding:12px;border:1px solid var(--line);border-radius:10px;margin-top:6px;outline:none;background:#fff}.form input:focus,.form select:focus{border-color:var(--primary)}
@@ -162,7 +163,6 @@
 #adminApp .admin-side{width:240px;background:#05070a;border-right:1px solid #20252c;padding:18px 10px 14px;display:flex;flex-direction:column;overflow:hidden}
 #adminApp .admin-brand{padding:8px 12px 12px;border-bottom:1px solid #15191f;margin-bottom:10px}
 #adminApp .admin-brand .logo{padding:0;font-size:22px;white-space:nowrap}
-#adminApp .admin-brand .creator-signature{margin:6px 0 0 0;color:#596474;letter-spacing:1.6px;text-align:center}
 #adminApp .admin-nav{gap:3px;overflow-y:auto;padding-right:2px;scrollbar-width:thin;scrollbar-color:#252b33 transparent}
 #adminApp .admin-nav button{display:flex;align-items:center;gap:11px;min-height:44px;color:#9ca3af;border:1px solid transparent;border-radius:9px;padding:10px 12px;font-weight:650;white-space:nowrap}
 #adminApp .admin-nav button span{overflow:hidden;text-overflow:ellipsis}
@@ -273,7 +273,6 @@
 #adminApp .admin-side{width:240px;background:#070a0e;border-right:1px solid #20252c;padding:18px 12px 14px}
 #adminApp .main{margin-left:240px;background:#070a0e}
 #adminApp .admin-brand{padding:8px 13px 18px;margin-bottom:14px;border-bottom:1px solid #1b2027}
-#adminApp .admin-brand .creator-signature{color:#717986;font-size:9px;letter-spacing:1.8px;margin-top:7px}
 #adminApp .admin-nav{gap:7px}
 #adminApp .admin-nav button{position:relative;gap:13px;min-height:48px;padding:11px 14px;border:0;border-radius:8px;color:#aab1bc;background:transparent;font-weight:600}
 #adminApp .admin-nav button:hover{background:#0d1218;color:#f4f6f8;border:0}
@@ -421,7 +420,7 @@
   #adminApp{--admin-sidebar-width:72px}
   #adminApp .admin-side{padding:12px 8px 10px;overflow:visible}
   #adminApp .admin-brand{height:48px;padding:0;margin:0 0 12px;display:grid;place-items:center;border-bottom:1px solid #1b2027}
-  #adminApp .admin-brand .brand-wordmark-sidebar,#adminApp .admin-brand .creator-signature{display:none}
+  #adminApp .admin-brand .brand-wordmark-sidebar{display:none}
   #adminApp .admin-brand:before{content:"DF";display:grid;place-items:center;width:38px;height:32px;border:1px solid #303741;border-radius:9px;color:#f3f4f6;font-size:12px;font-weight:850;letter-spacing:-.04em}
   #adminApp .admin-nav{overflow:visible;padding:0}
   #adminApp .admin-nav button{justify-content:center;min-height:48px;padding:10px;gap:0}
@@ -727,7 +726,6 @@
   #loginScreen .brand-logo-login{display:none}
   #loginScreen .auth-desktop-brand{display:block;margin-bottom:38px}
   #loginScreen .auth-desktop-brand img{display:block;width:205px;max-width:100%;height:auto}
-  #loginScreen .auth-desktop-brand .creator-signature{margin:7px 0 0 2px;text-align:left;color:#586270;font-size:8px;letter-spacing:1.7px}
   #loginScreen .auth-box>h2{margin:0;color:#f5f6f7;font-size:29px;line-height:1.12;letter-spacing:-.035em}
   #loginScreen .login-title-mobile{display:none}
   #loginScreen .login-title-desktop{display:inline}
@@ -750,7 +748,6 @@
   #loginScreen .login-help-row{display:flex;justify-content:flex-end;margin:-3px 0 0;color:#646f7c;font-size:9px}
   #loginScreen .desktop-auth-note{display:flex;align-items:center;gap:7px;margin-top:21px;color:#5f6975;font-size:9px}
   #loginScreen .desktop-auth-note:before{content:"";width:5px;height:5px;border-radius:50%;background:#77828e}
-  #loginScreen .auth-box>.creator-signature{display:none}
 }
 
 @media (min-width:901px) and (max-width:1180px){
@@ -840,7 +837,6 @@
 #loginScreen .auth-box:has(#loginForm:not(.hidden)) #tabLogin,
 #loginScreen .auth-box:has(#registerForm:not(.hidden)) #tabRegister{display:none}
 #loginScreen .auth-box:has(#registerForm:not(.hidden)) #tabLogin{display:block}
-#loginScreen .auth-box>.creator-signature{display:none}
 
 @media (min-width:901px){
   #loginScreen.login{position:relative;display:grid;grid-template-columns:minmax(520px,1.12fr) minmax(440px,.88fr);width:100%;min-height:100svh;overflow:auto;background:#080a0d;color:#f5f6f7}
@@ -1272,8 +1268,7 @@ body.announcement-open{overflow:hidden}
     <div class="desktop-auth-intro"><h2 id="desktopAuthTitle">Acesse sua conta</h2><p id="desktopAuthSubtitle">Entre para continuar no DespacheFull</p></div>
     <div class="auth-box">
       <img class="brand-logo-login" src="/brand-logo.png" alt="DespacheFull — Inteligente, Seguro, Eficiente">
-      <div class="creator-signature">Create by. Hernandes</div>
-      <div class="auth-desktop-brand"><img src="/brand-wordmark-light.png" alt="DespacheFull"><div class="creator-signature">Create by. Hernandes</div></div>
+      <div class="auth-desktop-brand"><img src="/brand-wordmark-light.png" alt="DespacheFull"></div>
       <h2><span class="login-title-mobile">Bem-vindo</span><span class="login-title-desktop">Entrar no<br><span class="login-title-wordmark">Despache<em>Full</em></span></span></h2>
       <p class="muted">Acesse sua central de despacho.</p>
       <div class="tabs"><button id="tabLogin" class="on" type="button" onclick="setAuth('login')">Entrar</button><button id="tabRegister" type="button" onclick="setAuth('register')">Criar conta</button></div>
@@ -1311,7 +1306,7 @@ body.announcement-open{overflow:hidden}
 
 <div id="adminApp" class="app hidden">
   <aside class="side admin-side">
-    <div class="admin-brand"><img class="brand-wordmark-sidebar" src="/brand-wordmark-light.png" alt="DespacheFull"><div class="creator-signature">Create by. Hernandes</div></div>
+    <div class="admin-brand"><img class="brand-wordmark-sidebar" src="/brand-wordmark-light.png" alt="DespacheFull"></div>
     <nav class="nav admin-nav">
       <button data-admin-group="dashboard" class="active" aria-label="Dashboard" title="Dashboard">
         <span class="admin-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 10.2 12 3l8.5 7.2v10.3H14v-6h-4v6H3.5z"/></svg></span><span>Dashboard</span>
@@ -2767,11 +2762,19 @@ function hasPendingOfflineDepartures(){
 }
 // Leva ao domínio principal só quando não há saída guardada neste aparelho:
 // a fila sem internet fica presa ao endereço em que foi criada.
+// App instalado no computador pelo endereço antigo: o navegador só tira a faixa
+// branca do topo se conseguir reler o manifesto antes da troca de endereço.
+function installedOnDesktop(){
+  return window.matchMedia?.('(display-mode: standalone)').matches===true&&!!navigator.userAgentData&&!/Android/i.test(navigator.userAgent);
+}
 function moveToCanonicalHost(host){
   const target=String(host||'').trim().toLowerCase();
   if(!target||location.hostname===target||location.protocol!=='https:')return false;
   if(hasPendingOfflineDepartures())return false;
-  location.replace('https://'+target+location.pathname+location.search+location.hash);
+  const move=()=>location.replace('https://'+target+location.pathname+location.search+location.hash);
+  if(!installedOnDesktop()){move();return true;}
+  document.body.classList.add('moving-host');
+  setTimeout(move,3000);
   return true;
 }
 
